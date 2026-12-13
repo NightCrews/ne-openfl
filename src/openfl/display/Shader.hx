@@ -13,6 +13,7 @@ import openfl.utils.ByteArray;
 import openfl.utils._internal.Float32Array;
 import openfl.utils._internal.Log;
 import openfl.Lib;
+import lime.graphics.opengl.GL;
 
 /**
 	// TODO: Document GLSL Shaders
@@ -212,6 +213,12 @@ class Shader
 	**/
 	public var glVertexSourceRaw(get, null):String;
 
+	public var glVertexPragmas(get, set):Map<String, String>;
+
+	public var glFragmentPragmas(get, set):Map<String, String>;
+
+	public var glVersionRaw(get, never):Null<String>;
+
 	/**
 		Get or set the vertex source used when compiling with GLSL.
 
@@ -284,6 +291,9 @@ class Shader
 	@:noCompletion private var __glVertexHeaderRaw:String;
 	@:noCompletion private var __glVertexBodyRaw:String;
 	@:noCompletion private var __glVertexSourceRaw:String;
+	@:noCompletion private var __glVertexPragmas:Map<String, String>;
+	@:noCompletion private var __glFragmentPragmas:Map<String, String>;
+	@:noCompletion private var __glVersionRaw:Null<String>;
 	@:noCompletion private var __glVertexSource:String;
 	@:noCompletion private var __hasColorTransform:ShaderParameter<Bool>;
 	@:noCompletion private var __inputBitmapData:Array<ShaderInput<BitmapData>>;
@@ -451,6 +461,7 @@ class Shader
 
 	@:noCompletion private function __logGLShaderInfo(isError:Bool, type:Int, infoLog:String, source:String):Void
 	{
+
 		var message = "";
 		var lines = source.split("\n");
 		var failingLine:String = null;
@@ -1199,6 +1210,8 @@ class Shader
 
 	@:noCompletion private function set_glFragmentSource(value:String):String
 	{
+		value = __assembleSource(value, __glFragmentPragmas, false);
+
 		if (value != __glFragmentSource)
 		{
 			__glSourceDirty = true;
@@ -1259,12 +1272,50 @@ class Shader
 
 	@:noCompletion private function set_glVertexSource(value:String):String
 	{
+		value = __assembleSource(value, __glVertexPragmas, true);
+
 		if (value != __glVertexSource)
 		{
 			__glSourceDirty = true;
 		}
 
 		return __glVertexSource = value;
+	}
+
+	@:noCompletion private function get_glVersionRaw():Null<String>
+	{
+		return __glVersionRaw;
+	}
+
+	@:noCompletion private function get_glVertexPragmas():Map<String, String>
+	{
+		return __glVertexPragmas;
+	}
+
+	@:noCompletion private function set_glVertexPragmas(value:Map<String, String>):Map<String, String>
+	{
+		__glSourceDirty = true;
+		return __glVertexPragmas = value;
+	}
+
+	@:noCompletion private function get_glFragmentPragmas():Map<String, String>
+	{
+		return __glFragmentPragmas;
+	}
+
+	@:noCompletion private function set_glFragmentPragmas(value:Map<String, String>):Map<String, String>
+	{
+		__glSourceDirty = true;
+		return __glFragmentPragmas = value;
+	}
+
+	@:noCompletion private function __assembleSource(source:String, pragmas:Map<String, String>, isVertex:Bool):String
+	{
+		if (source == null || (__glVersionRaw == null && pragmas == null))
+			return source;
+
+		var assembler = new openfl.utils.GLSLSourceAssembler();
+		return assembler.assembleSource(source, pragmas, null, __glVersionRaw, isVertex);
 	}
 
 	private var __fieldList:Array<String> = null;
@@ -1278,7 +1329,127 @@ class Shader
 		}
 		return __fieldList.indexOf(name) != -1;
 	}
+
+	public static function getParameterTypeFromGLEnum(type:Int, isArray:Bool):Null<ShaderParameterType>
+	{
+		return switch (type)
+		{
+			case GL.BOOL: isArray ? BOOLV : BOOL;
+			case GL.FLOAT: isArray ? FLOATV : FLOAT;
+			case GL.INT, GL.UNSIGNED_INT: isArray ? INTV : INT;
+			case GL.BOOL_VEC2: isArray ? BOOL2V : BOOL2;
+			case GL.BOOL_VEC3: isArray ? BOOL3V : BOOL3;
+			case GL.BOOL_VEC4: isArray ? BOOL4V : BOOL4;
+			case GL.INT_VEC2, GL.UNSIGNED_INT_VEC2: isArray ? INT2V : INT2;
+			case GL.INT_VEC3, GL.UNSIGNED_INT_VEC3: isArray ? INT3V : INT3;
+			case GL.INT_VEC4, GL.UNSIGNED_INT_VEC4: isArray ? INT4V : INT4;
+			case GL.FLOAT_VEC2: isArray ? FLOAT2V : FLOAT2;
+			case GL.FLOAT_VEC3: isArray ? FLOAT3V : FLOAT3;
+			case GL.FLOAT_VEC4: isArray ? FLOAT4V : FLOAT4;
+			case GL.FLOAT_MAT2: isArray ? MATRIX2X2V : MATRIX2X2;
+			case GL.FLOAT_MAT2x3: isArray ? MATRIX2X3V : MATRIX2X3;
+			case GL.FLOAT_MAT2x4: isArray ? MATRIX2X4V : MATRIX2X4;
+			case GL.FLOAT_MAT3x2: isArray ? MATRIX3X2V : MATRIX3X2;
+			case GL.FLOAT_MAT3: isArray ? MATRIX3X3V : MATRIX3X3;
+			case GL.FLOAT_MAT3x4: isArray ? MATRIX3X4V : MATRIX3X4;
+			case GL.FLOAT_MAT4x2: isArray ? MATRIX4X2V : MATRIX4X2;
+			case GL.FLOAT_MAT4x3: isArray ? MATRIX4X3V : MATRIX4X3;
+			case GL.FLOAT_MAT4: isArray ? MATRIX4X4V : MATRIX4X4;
+			default: null;
+		}
+	}
+
+	public static function getParameterTypeFromGLSL(string:String, isArray:Bool):Null<ShaderParameterType>
+	{
+		return switch (string)
+		{
+			case "bool": isArray ? BOOLV : BOOL;
+			case "double", "float": isArray ? FLOATV : FLOAT;
+			case "int", "uint": isArray ? INTV : INT;
+			case "bvec2": isArray ? BOOL2V : BOOL2;
+			case "bvec3": isArray ? BOOL3V : BOOL3;
+			case "bvec4": isArray ? BOOL4V : BOOL4;
+			case "ivec2", "uvec2": isArray ? INT2V : INT2;
+			case "ivec3", "uvec3": isArray ? INT3V : INT3;
+			case "ivec4", "uvec4": isArray ? INT4V : INT4;
+			case "vec2", "dvec2": isArray ? FLOAT2V : FLOAT2;
+			case "vec3", "dvec3": isArray ? FLOAT3V : FLOAT3;
+			case "vec4", "dvec4": isArray ? FLOAT4V : FLOAT4;
+			case "mat2", "mat2x2": isArray ? MATRIX2X2V : MATRIX2X2;
+			case "mat2x3": isArray ? MATRIX2X3V : MATRIX2X3;
+			case "mat2x4": isArray ? MATRIX2X4V : MATRIX2X4;
+			case "mat3x2": isArray ? MATRIX3X2V : MATRIX3X2;
+			case "mat3", "mat3x3": isArray ? MATRIX3X3V : MATRIX3X3;
+			case "mat3x4": isArray ? MATRIX3X4V : MATRIX3X4;
+			case "mat4x2": isArray ? MATRIX4X2V : MATRIX4X2;
+			case "mat4x3": isArray ? MATRIX4X3V : MATRIX4X3;
+			case "mat4", "mat4x4": isArray ? MATRIX4X4V : MATRIX4X4;
+			default: null;
+		}
+	}
+
+	public static function processGLSLParameter(source:String, storageType:String, callback:ShaderProcessParameterCallback, ?keepUniforms:Bool):String
+	{
+		// 1 -> precision, 2 -> type, 3 -> declarations
+		var isUniform = storageType == "uniform", statement:EReg = switch (storageType)
+		{
+			case "uniform": ~/\buniform\s+((?:highp|mediump|lowp)\s+)?(\w+(?:\s*\[[^\]]*\])?)\s+([^;{}]+);/gu;
+			case "in": ~/\bin\s+((?:highp|mediump|lowp)\s+)?(\w+(?:\s*\[[^\]]*\])?)\s+([^;{}]+);/gu;
+			case "attribute": ~/\battribute\s+((?:highp|mediump|lowp)\s+)?(\w+(?:\s*\[[^\]]*\])?)\s+([^;{}]+);/gu;
+			default: throw "Unknown storageType for Shader.processGLSLParameter " + storageType;
+		}
+
+		// 1 -> name, 2 -> array, 3 -> define (uniform only)
+		var declarator:EReg = switch (isUniform)
+		{
+			case true: ~/\s*(\w+)\s*((?:\[[^\]]*\]\s*)*)(?:=\s*((?:[^,()]|\((?:[^()]|\([^()]*\))*\))+))?\s*(?:,|$)/gu;
+			default: ~/\s*(\w+)\s*((?:\[[^\]]*\]\s*)*)\s*(?:,|$)/gu;
+		}
+
+		var type:String, isSampler:Bool, declarations:String, fixedDeclarations:String, position;
+		var name:String, array:String, arrayLength:Null<Int>, define:Null<String>, pos:Int;
+
+		// (isVertex:Bool, typeName:String, name:String, arrayLength:Int, defaultAssign:Null<String>)
+		return statement.map(source, (_) ->
+		{
+			isSampler = StringTools.startsWith(type = statement.matched(2), "sampler");
+			declarations = statement.matched(3);
+			fixedDeclarations = null;
+			pos = 0;
+
+			while (declarator.matchSub(declarations, pos))
+			{
+				if ((array = declarator.matched(2)) == "" || array == null) arrayLength = 0;
+				else if ((arrayLength = Std.parseInt((array = StringTools.trim(array)).substr(1, array.length - 1))) == null) arrayLength = 1;
+
+				callback(!isUniform, type, name = declarator.matched(1), arrayLength, define = isUniform ? declarator.matched(3) : null);
+
+				if (isUniform)
+				{
+					if (fixedDeclarations == null) fixedDeclarations = '$name$array';
+					else fixedDeclarations += ', $name$array';
+
+					if (define != null && !isSampler) fixedDeclarations += " = " + define;
+				}
+
+				position = declarator.matchedPos();
+				pos = position.pos + position.len;
+			}
+
+			if (fixedDeclarations == null)
+			{
+				position = statement.matchedPos();
+				return source.substr(position.pos, position.len);
+			}
+			else
+			{
+				return if ((name = statement.matched(1)) == "" || name == null) 'uniform $type $fixedDeclarations;';
+					else 'uniform $name $type $fixedDeclarations;';
+			}
+		});
+	}
 }
 #else
 typedef Shader = flash.display.Shader;
 #end
+typedef ShaderProcessParameterCallback = Bool->String->String->Int->Null<String>->Void;

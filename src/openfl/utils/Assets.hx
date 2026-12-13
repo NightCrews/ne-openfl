@@ -53,6 +53,10 @@ class Assets
 {
 	public static var cache:IAssetCache = new AssetCache();
 
+	// CNE compatibility flags
+	public static var allowCompressedTextures:Bool = true;
+	public static var allowHardwareTextures:Bool = true;
+
 	@:noCompletion private static var dispatcher:EventDispatcher #if !macro = new EventDispatcher() #end;
 	private static var libraryBindings:Map<String, AssetLibrary> = new Map();
 
@@ -80,8 +84,10 @@ class Assets
 		@param	allowCompressedTextures Whether to check for compressed texture formats (e.g., ASTC) when the asset is a PNG. Defaults to true.
 		@return		Whether the requested asset ID and type exists
 	**/
-	public static function exists(id:String, type:AssetType = null, allowCompressedTextures:Bool = true):Bool
+	public static function exists(id:String, type:AssetType = null, ?allowCompressedTextures:Null<Bool>):Bool
 	{
+		if (allowCompressedTextures == null) allowCompressedTextures = Assets.allowCompressedTextures;
+
 		#if lime
 		#if !flash
 		if (allowCompressedTextures)

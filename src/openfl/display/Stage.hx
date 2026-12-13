@@ -2376,7 +2376,7 @@ class Stage extends DisplayObjectContainer #if lime implements IModule #end
 		// __broadcastEvent (new Event (Event.DEACTIVATE));
 	}
 
-	@:noCompletion private function __onLimeWindowDropFile(window:Window, file:String):Void {}
+	@:noCompletion private function __onLimeWindowDropFile(window:Window, data:String, source:String, x:Float, y:Float):Void {}
 
 	@:noCompletion private function __onLimeWindowEnter(window:Window):Void
 	{
@@ -3599,6 +3599,84 @@ class Stage extends DisplayObjectContainer #if lime implements IModule #end
 	@:noCompletion private function get_displayState():StageDisplayState
 	{
 		return __displayState;
+	}
+
+	// --- CNE compatibility: stage orientation API ---
+	public static var supportsOrientationChange(get, never):Bool;
+	public var autoOrients(get, set):Bool;
+	public var deviceOrientation(get, never):StageOrientation;
+	public var orientation(get, never):StageOrientation;
+	public var supportedOrientations(get, never):Vector<StageOrientation>;
+
+	public function setOrientation(newOrientation:StageOrientation):Void {}
+
+	@:noCompletion private static function get_supportsOrientationChange():Bool
+	{
+		#if (lime >= "8.3.0")
+		#if (ios || android)
+		return true;
+		#end
+		#end
+		return false;
+	}
+
+	@:noCompletion private function get_autoOrients():Bool
+	{
+		return false;
+	}
+
+	@:noCompletion private function set_autoOrients(value:Bool):Bool
+	{
+		return false;
+	}
+
+	@:noCompletion private function get_deviceOrientation():StageOrientation
+	{
+		#if (lime >= "8.3.0")
+		switch (application.deviceOrientation)
+		{
+			case LANDSCAPE:
+				return StageOrientation.ROTATED_LEFT;
+			case LANDSCAPE_FLIPPED:
+				return StageOrientation.ROTATED_RIGHT;
+			case PORTRAIT:
+				return StageOrientation.DEFAULT;
+			case PORTRAIT_FLIPPED:
+				return StageOrientation.UPSIDE_DOWN;
+			default:
+				return StageOrientation.UNKNOWN;
+		}
+		#end
+		return StageOrientation.UNKNOWN;
+	}
+
+	@:noCompletion private function get_orientation():StageOrientation
+	{
+		#if (lime >= "8.3.0")
+		var display = window.display;
+		if (display != null)
+		{
+			switch (display.orientation)
+			{
+				case LANDSCAPE:
+					return StageOrientation.ROTATED_RIGHT;
+				case LANDSCAPE_FLIPPED:
+					return StageOrientation.ROTATED_LEFT;
+				case PORTRAIT:
+					return StageOrientation.DEFAULT;
+				case PORTRAIT_FLIPPED:
+					return StageOrientation.UPSIDE_DOWN;
+				default:
+					return StageOrientation.UNKNOWN;
+			}
+		}
+		#end
+		return StageOrientation.UNKNOWN;
+	}
+
+	@:noCompletion private function get_supportedOrientations():Vector<StageOrientation>
+	{
+		return new Vector<StageOrientation>();
 	}
 
 	@:noCompletion private function set_displayState(value:StageDisplayState):StageDisplayState

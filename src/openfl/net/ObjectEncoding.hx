@@ -81,11 +81,15 @@ package openfl.net;
 	**/
 	public var HXSF = 10;
 
+	public var LARGE_HXSF = 11;
+
 	/**
 		Specifies that objects are serialized using
 		JavaScript Object Notation.
 	**/
 	public var JSON = 12;
+
+	public var LARGE_JSON = 13;
 
 	/**
 		Specifies the default format for the current target and runtime.

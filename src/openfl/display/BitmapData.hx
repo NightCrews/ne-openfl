@@ -3432,6 +3432,210 @@ class BitmapData implements IBitmapDrawable
 		__textureHeight = height;
 	}
 
+	public function resize(width:Int, height:Int):Void
+	{
+		if (this.width != width || this.height != height)
+		{
+			__resize(width, height);
+
+			if (image != null && readable)
+			{
+				image.resize(width, height);
+
+				if (__texture != null)
+				{
+					var textureImage = image;
+
+					#if (js && html5)
+					if (#if openfl_power_of_two true || #end (!TextureBase.__supportsBGRA && textureImage.format != RGBA32))
+					{
+						textureImage = textureImage.clone();
+						textureImage.format = RGBA32;
+						// textureImage.buffer.premultiplied = true;
+						#if openfl_power_of_two
+						textureImage.powerOfTwo = true;
+						#end
+					}
+					#else
+					if (#if openfl_power_of_two !textureImage.powerOfTwo || #end (!textureImage.premultiplied && textureImage.transparent))
+					{
+						textureImage = textureImage.clone();
+						textureImage.premultiplied = true;
+						#if openfl_power_of_two
+						textureImage.powerOfTwo = true;
+						#end
+					}
+					#end
+
+					__texture.__uploadFromImage(textureImage);
+					__textureVersion = image.version;
+				}
+			}
+			else if (__texture != null)
+			{
+				__texture.resize(width, height);
+			}
+
+			if (__vertexBuffer != null)
+			{
+				__vertexBufferWidth = 0;
+				__vertexBufferHeight = 0;
+				__vertexBufferScaleX = 0;
+				__vertexBufferScaleY = 0;
+
+				__vertexBufferData[0] = width;
+				__vertexBufferData[1] = height;
+				__vertexBufferData[3] = 1;
+				__vertexBufferData[4] = 1;
+				__vertexBufferData[VERTEX_BUFFER_STRIDE + 1] = height;
+				__vertexBufferData[VERTEX_BUFFER_STRIDE + 4] = 1;
+				__vertexBufferData[VERTEX_BUFFER_STRIDE * 2] = width;
+				__vertexBufferData[VERTEX_BUFFER_STRIDE * 2 + 3] = 1;
+
+				__vertexBuffer.uploadFromTypedArray(__vertexBufferData);
+			}
+
+			if (__surface != null) __surface.flush();
+			if (image != null) image.resize(width, height);
+		}
+	}
+	public static function fromContext(context:Context3D, width:Int, height:Int, fillColor:UInt = 0):BitmapData
+	{
+		if (context == null) return null;
+
+		var bitmapData = new BitmapData(0, 0, true, 0);
+		bitmapData.__texture = context.createRectangleTexture(width, height, BGRA, true);
+		bitmapData.__textureContext = bitmapData.__texture.__textureContext;
+		bitmapData.__resize(bitmapData.__texture.__width, bitmapData.__texture.__height);
+		bitmapData.__isValid = true;
+		bitmapData.__fillRect(bitmapData.rect, fillColor, true);
+		bitmapData.readable = false;
+		return bitmapData;
+	}
+
+	public function toHardware(?context:Context3D):Void
+	{
+		if (image != null)
+		{
+			if (context == null)
+			{
+				if (Lib.current.stage == null || Lib.current.stage.context3D == null) return;
+				context = Lib.current.stage.context3D;
+			}
+
+			if (__texture == null || __textureContext != context.__context)
+			{
+				__textureContext = context.__context;
+				__texture = context.createRectangleTexture(width, height, BGRA, false);
+			}
+
+			#if (js && html5)
+			ImageCanvasUtil.sync(image, false);
+			#end
+
+			if (__surface != null) __surface.flush();
+
+			#if (js && html5)
+			if (#if openfl_power_of_two true || #end (!TextureBase.__supportsBGRA && image.format != RGBA32))
+			{
+				image.format = RGBA32;
+				// image.buffer.premultiplied = true;
+				#if openfl_power_of_two
+				image.powerOfTwo = true;
+				#end
+			}
+			#else
+			if (#if openfl_power_of_two !image.powerOfTwo || #end (!image.premultiplied && image.transparent))
+			{
+				image.premultiplied = true;
+				#if openfl_power_of_two
+				image.powerOfTwo = true;
+				#end
+			}
+			#end
+
+			__texture.__uploadFromImage(image);
+			__textureVersion = image.version;
+			__textureWidth = image.buffer.width;
+			__textureHeight = image.buffer.height;
+			__surface = null;
+
+			readable = false;
+			image = null;
+		}
+	}
+
+	/**
+		**BETA**
+
+		Convert this BitmapData object from hardware-only to be be readable and modifiable.
+
+		This method is not supported by the Flash target.
+
+		@since	FunkinCrew's OpenFL
+	**/
+	public function toReadable():Void
+	{
+		if (__texture == null || __texture.__glFramebuffer == null) return;
+
+		var context = __texture.__context;
+		if (context == null) return;
+
+		var gl = context.gl;
+		if (gl == null) return;
+
+		readable = true;
+		__textureContext = __texture.__textureContext;
+		__resize(__texture.__width, __texture.__height);
+
+		var buffer:ImageBuffer = image.buffer;
+		if (buffer == null || buffer.width != width || buffer.height != height || buffer.bitsPerPixel != 32)
+		{
+			buffer = new ImageBuffer(new UInt8Array(width * height * 4), width, height, 32);
+			#if (js && html5)
+			Reflect.setField(buffer, "format", lime.graphics.PixelFormat.RGBA32);
+			#elseif sys
+			Reflect.setField(buffer, "format", lime.graphics.PixelFormat.BGRA32);
+			Reflect.setField(buffer, "premultiplied", true);
+			#end
+		}
+
+		if (image == null)
+		{
+			image = new Image(buffer, 0, 0, width, height);
+		}
+		else
+		{
+			image.offsetX = 0;
+			image.offsetY = 0;
+			image.width = width;
+			image.height = height;
+			image.type = DATA;
+			image.buffer = buffer;
+			image.version = __textureVersion;
+		}
+
+		var cacheRTT = context.__state.renderToTexture;
+		var cacheRTTDepthStencil = context.__state.renderToTextureDepthStencil;
+		var cacheRTTAntiAlias = context.__state.renderToTextureAntiAlias;
+		var cacheRTTSurfaceSelector = context.__state.renderToTextureSurfaceSelector;
+
+		context.setRenderToTexture(__texture);
+		context.__flushGLFramebuffer();
+		context.__flushGLViewport();
+
+		gl.readPixels(0, 0, width, height, __texture.__format, gl.UNSIGNED_BYTE, buffer.data);
+
+		if (cacheRTT != null)
+		{
+			context.setRenderToTexture(cacheRTT, cacheRTTDepthStencil, cacheRTTAntiAlias, cacheRTTSurfaceSelector);
+		}
+		else
+		{
+			context.setRenderToBackBuffer();
+		}
+	}
+
 	@:noCompletion private function __setUVRect(context:Context3D, x:Float, y:Float, width:Float, height:Float):Void
 	{
 		var buffer = getVertexBuffer(context);

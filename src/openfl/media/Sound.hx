@@ -185,6 +185,10 @@ class Sound extends EventDispatcher
 	**/
 	public var id3(get, never):ID3Info;
 
+	#if lime_openal
+	public var sampleRate(get, never):Int;
+	#end
+
 	/**
 		Returns the buffering state of external MP3 files. If the value is
 		`true`, any playback is currently suspended while the object
@@ -681,6 +685,13 @@ class Sound extends EventDispatcher
 	{
 		return new ID3Info();
 	}
+
+	#if lime_openal
+	private function get_sampleRate():Int
+	{
+		return 44100;
+	}
+	#end
 
 	@:noCompletion private function get_length():Float
 	{

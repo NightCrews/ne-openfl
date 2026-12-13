@@ -588,6 +588,12 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 	**/
 	public var name(get, set):String;
 
+	// CNE compatibility: arbitrary metadata attached to a display object.
+	@:noCompletion private var __metaData:Dynamic;
+	public var metaData(get, set):Dynamic;
+	@:noCompletion private function get_metaData():Dynamic return __metaData;
+	@:noCompletion private function set_metaData(value:Dynamic):Dynamic return __metaData = value;
+
 	/**
 		Specifies whether the display object is opaque with a certain background
 		color. A transparent bitmap contains alpha channel data and is drawn

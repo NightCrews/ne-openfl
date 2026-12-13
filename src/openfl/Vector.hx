@@ -619,6 +619,18 @@ abstract Vector<T>(IVector<T>)
 		@param	vec	A Vector object to cast
 		@return	The casted Vector object
 	**/
+	public inline static function ofValues<T>(...values:T):Vector<T>
+	{
+		var vector:Vector<T> = new Vector<T>();
+
+		for (i in 0...values.length)
+		{
+			vector[i] = cast values[i];
+		}
+
+		return vector;
+	}
+
 	public inline static function convert<T, U>(vec:IVector<T>):IVector<U>
 	{
 		return cast vec;
@@ -2185,6 +2197,11 @@ abstract Vector<T>(VectorData<T>) from VectorData<T>
 	public inline static function ofArray<T>(a:Array<T>):Vector<T>
 	{
 		return cast VectorData.ofArray(a);
+	}
+
+	public inline static function ofValues<T>(...values:T):Vector<T>
+	{
+		return cast VectorData.ofArray(values);
 	}
 
 	public inline static function convert<T, U>(v:VectorData<T>):VectorData<U>

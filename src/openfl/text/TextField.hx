@@ -325,6 +325,21 @@ class TextField extends InteractiveObject
 	public var displayAsPassword(get, set):Bool;
 
 	/**
+		The character used to mask the text when `displayAsPassword` is enabled.
+	**/
+	public var passwordChar(get, set):String;
+
+	/**
+		The color of the text inside the selection (CNE compatibility).
+	**/
+	public var selectionTextColor(get, set):Int;
+
+	/**
+		The color of the selection highlight (CNE compatibility).
+	**/
+	public var selectionHighlightColor(get, set):Int;
+
+	/**
 		Specifies whether to render by using embedded font outlines. If
 		`false`, Flash Player renders the text field by using device
 		fonts.
@@ -707,6 +722,9 @@ class TextField extends InteractiveObject
 	@:noCompletion private var __cursorTimer:Timer;
 	@:noCompletion private var __dirty:Bool;
 	@:noCompletion private var __displayAsPassword:Bool;
+	@:noCompletion private var __passwordChar:String;
+	@:noCompletion private var __selectionTextColor:Int = 0xffffff;
+	@:noCompletion private var __selectionHighlightColor:Int = 0x000000;
 	@:noCompletion private var __domRender:Bool;
 	@:noCompletion private var __inputEnabled:Bool;
 	@:noCompletion private var __isHTML:Bool;
@@ -854,6 +872,7 @@ class TextField extends InteractiveObject
 		__caretIndex = -1;
 		__selectionIndex = -1;
 		__displayAsPassword = false;
+	__passwordChar = "*";
 		__graphics = new Graphics(this);
 		__textEngine = new TextEngine(this);
 		__layoutDirty = true;
@@ -2583,7 +2602,7 @@ class TextField extends InteractiveObject
 
 			for (i in 0...length)
 			{
-				mask += "*";
+				mask += __passwordChar;
 			}
 
 			__textEngine.text = mask;
@@ -2739,6 +2758,55 @@ class TextField extends InteractiveObject
 		}
 
 		return value;
+	}
+
+	@:noCompletion private function get_passwordChar():String
+	{
+		return __passwordChar;
+	}
+
+	@:noCompletion private function set_passwordChar(value:String):String
+	{
+		if (value != __passwordChar)
+		{
+			__passwordChar = value;
+			__setRenderDirty();
+			__updateText(__text);
+		}
+
+		return value;
+	}
+
+	@:noCompletion private function get_selectionTextColor():Int
+	{
+		return __selectionTextColor;
+	}
+
+	@:noCompletion private function set_selectionTextColor(value:Int):Int
+	{
+		if (value != __selectionTextColor)
+		{
+			__dirty = true;
+			__setRenderDirty();
+		}
+
+		return __selectionTextColor = value;
+	}
+
+	@:noCompletion private function get_selectionHighlightColor():Int
+	{
+		return __selectionHighlightColor;
+	}
+
+	@:noCompletion private function set_selectionHighlightColor(value:Int):Int
+	{
+		if (value != __selectionHighlightColor)
+		{
+			__dirty = true;
+			__setRenderDirty();
+		}
+
+		return __selectionHighlightColor = value;
 	}
 
 	@:noCompletion private function get_embedFonts():Bool

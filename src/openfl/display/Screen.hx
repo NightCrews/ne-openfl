@@ -71,6 +71,8 @@ class Screen extends EventDispatcher
 
 		In these cases, the visibleBounds property returns the same value as the screenBounds property.
 	**/
+	public var safeArea(get, null):Rectangle;
+
 	public var visibleBounds(get, null):Rectangle;
 
 	@:noCompletion private var __displayIndex:Int;
@@ -122,6 +124,17 @@ class Screen extends EventDispatcher
 		var rect:Rectangle = new Rectangle(0, 0, currentMode.width, currentMode.height);
 
 		return rect;
+	}
+
+	@:noCompletion private function get_safeArea():Rectangle
+	{
+		var display = System.getDisplay(__displayIndex);
+		var safeArea = display.safeArea;
+		if (safeArea != null)
+		{
+			return new Rectangle(safeArea.x, safeArea.y, safeArea.width, safeArea.height);
+		}
+		return this.visibleBounds;
 	}
 
 	@:noCompletion private function get_mode():ScreenMode

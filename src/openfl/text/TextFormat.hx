@@ -108,6 +108,8 @@ class TextFormat
 	**/
 	public var font:String;
 
+	public var strikethrough:Null<Bool>;
+
 	/**
 		Indicates the indentation from the left margin to the first character in
 		the paragraph. The default value is `null`, which indicates

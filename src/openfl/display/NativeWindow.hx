@@ -148,6 +148,15 @@ class NativeWindow extends EventDispatcher
 	@:noCompletion private var __previousHeight:Int;
 	@:noCompletion private var __previousDisplayState:NativeWindowDisplayState;
 	@:noCompletion private var __active:Bool = false;
+	@:noCompletion private var __type:NativeWindowType = NORMAL;
+	@:noCompletion private var __mouseButtonDown:Bool = false;
+	@:noCompletion private var __moveInProgress:Bool = false;
+	@:noCompletion private var __moveStartWindowX:Int = 0;
+	@:noCompletion private var __moveStartWindowY:Int = 0;
+	@:noCompletion private var __lastMouseDownX:Float = 0;
+	@:noCompletion private var __lastMouseDownY:Float = 0;
+	@:noCompletion private var __dragOffsetX:Float = 0;
+	@:noCompletion private var __dragOffsetY:Float = 0;
 	@:noCompletion private var __ownedWindows:Vector<NativeWindow> = new Vector();
 
 	/**
@@ -221,6 +230,8 @@ class NativeWindow extends EventDispatcher
 		__window.onFocusOut.add(window_onFocusOut);
 		__window.onMove.add(window_onMove);
 		__window.onResize.add(window_onResize);
+		__window.onMouseDown.add(window_onMouseDown, false, 0x7FFFFFFF);
+		__window.onMouseUp.add(window_onMouseUp);
 		__window.onMinimize.add(window_onMinimize);
 		__window.onMaximize.add(window_onMaximize);
 		__window.onRestore.add(window_onRestore);
@@ -238,6 +249,17 @@ class NativeWindow extends EventDispatcher
 		The stage dimensions are equal to the dimensions of the window if
 		system chrome is not used.
 	**/
+	public var type(get, never):NativeWindowType;
+
+	@:noCompletion private function get_type():NativeWindowType
+	{
+		if (__closed)
+		{
+			throw new Error(ERROR_CLOSED, 3200);
+		}
+		return __type;
+	}
+
 	public var stage(get, never):Stage;
 
 	@:noCompletion private function get_stage():Stage
@@ -1085,6 +1107,31 @@ class NativeWindow extends EventDispatcher
 		objects from the returned vector. Window ownership cannot be changed
 		after a window is created.
 	**/
+	public function startMove():Bool
+	{
+		if (__closed)
+		{
+			throw new Error(ERROR_CLOSED, 3200);
+		}
+		if (__moveInProgress)
+		{
+			return false;
+		}
+		if (!__mouseButtonDown)
+		{
+			return false;
+		}
+
+		__moveInProgress = true;
+
+		__moveStartWindowX = __window.x;
+		__moveStartWindowY = __window.y;
+
+		__window.onMouseMove.add(__onStartMoveMouseMove);
+
+		return true;
+	}
+
 	public function listOwnedWindows():Vector<NativeWindow>
 	{
 		if (__closed)
@@ -1107,6 +1154,8 @@ class NativeWindow extends EventDispatcher
 	{
 		if (__active)
 		{
+			__mouseButtonDown = false;
+			__stopStartMove();
 			window_onFocusOut();
 		}
 	}
@@ -1189,6 +1238,71 @@ class NativeWindow extends EventDispatcher
 			afterDisplayState));
 	}
 
+	@:noCompletion private function window_onMouseDown(x:Float, y:Float, button:Int):Void
+	{
+		if (button == 0)
+		{
+			__mouseButtonDown = true;
+			__lastMouseDownX = x;
+			__lastMouseDownY = y;
+
+			__dragOffsetX = x;
+			__dragOffsetY = y;
+		}
+	}
+
+	@:noCompletion private function window_onMouseUp(x:Float, y:Float, button:Int):Void
+	{
+		if (button == 0)
+		{
+			__mouseButtonDown = false;
+			__stopStartMove();
+			__lastMouseDownX = x;
+			__lastMouseDownY = y;
+		}
+	}
+
+	@:noCompletion private function __onStartMoveMouseMove(x:Float, y:Float):Void
+	{
+		if (!__moveInProgress || __closed || !__mouseButtonDown)
+		{
+			__stopStartMove();
+			return;
+		}
+
+		var globalMouseX = __window.x + x;
+		var globalMouseY = __window.y + y;
+
+		var targetX = Std.int(globalMouseX - __dragOffsetX);
+		var targetY = Std.int(globalMouseY - __dragOffsetY);
+
+		if (targetX == __window.x && targetY == __window.y) return;
+
+		var beforeBounds = new Rectangle(__window.x, __window.y, __window.width, __window.height);
+		var afterBounds = new Rectangle(targetX, targetY, __window.width, __window.height);
+
+		var movingEvent = new NativeWindowBoundsEvent(NativeWindowBoundsEvent.MOVING, false, true, beforeBounds, afterBounds);
+
+		if (!dispatchEvent(movingEvent))
+		{
+			__stopStartMove();
+			return;
+		}
+
+		__window.move(targetX, targetY);
+	}
+
+	@:noCompletion private function __stopStartMove():Void
+	{
+		if (!__moveInProgress)
+		{
+			return;
+		}
+
+		__moveInProgress = false;
+		__window.onMouseMove.remove(__onStartMoveMouseMove);
+	}
+
 	@:noCompletion private function window_onClose():Void
 	{
 		// all child windows are closed when their owner is closed
@@ -1201,6 +1315,9 @@ class NativeWindow extends EventDispatcher
 		__window.onFocusIn.remove(window_onFocusIn);
 		__window.onFocusOut.remove(window_onFocusOut);
 		__window.onResize.remove(window_onResize);
+		__window.onMouseDown.remove(window_onMouseDown);
+		__window.onMouseUp.remove(window_onMouseUp);
+		__stopStartMove();
 		if (__initOptions.owner != null)
 		{
 			var index = __initOptions.owner.__ownedWindows.indexOf(this);

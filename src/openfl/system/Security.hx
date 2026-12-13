@@ -11,6 +11,7 @@ package openfl.system;
 #end
 class Security
 {
+	public static var APPLICATION:String = "application";
 	#if false
 	/**
 		The file is running in an AIR application, and it was installed with
@@ -137,7 +138,9 @@ class Security
 		For more information related to security, see the Flash Player
 		Developer Center Topic: [Security](http://www.adobe.com/go/devnet_security_en).
 	**/
-	public static var sandboxType(default, null):String;
+	public static var sandboxType(get, null):String;
+
+	public static var pageDomain(get, null):String;
 
 	/**
 		Lets SWF files in the identified domains access objects and variables
@@ -563,6 +566,35 @@ class Security
 
 		@param url The URL location of the policy file to be loaded.
 	**/
+	public static function showSettings(panel:openfl.system.SecurityPanel = null):Void
+	{
+		// similar to AIR, does nothing
+	}
+
+	private static function get_pageDomain():String
+	{
+		#if (js && html5)
+		var jsWindow = cast(js.Lib.global, js.html.Window);
+		return jsWindow.location.origin;
+		#else
+		return "undefined";
+		#end
+	}
+
+	private static function get_sandboxType():String
+	{
+		#if (js && html5)
+		var jsWindow = cast(js.Lib.global, js.html.Window);
+		if (jsWindow.location.protocol == "file:")
+		{
+			return Security.LOCAL_WITH_FILE;
+		}
+		return Security.REMOTE;
+		#else
+		return Security.LOCAL_TRUSTED;
+		#end
+	}
+
 	public static function loadPolicyFile(url:String):Void
 	{
 		// var res = haxe.Http.requestUrl( url );

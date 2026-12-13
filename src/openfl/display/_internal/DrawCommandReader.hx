@@ -10,6 +10,7 @@ import openfl.display.JointStyle;
 import openfl.display.LineScaleMode;
 import openfl.display.SpreadMethod;
 import openfl.display.TriangleCulling;
+import openfl.display3D.Context3DCompareMode;
 import openfl.geom.Matrix;
 import openfl.Vector;
 
@@ -114,6 +115,10 @@ class DrawCommandReader
 
 			case OVERRIDE_BLEND_MODE:
 				oPos += 1; // blendMode
+
+			case OVERRIDE_DEPTH_TEST:
+				bPos += 1; // depthTest
+				oPos += 1; // compareMode
 
 			case OVERRIDE_MATRIX:
 				oPos += 1; // matrix
@@ -294,6 +299,13 @@ class DrawCommandReader
 		advance();
 		prev = OVERRIDE_BLEND_MODE;
 		return new OverrideBlendModeView(this);
+	}
+
+	public inline function readOverrideDepthTest():OverrideDepthTest
+	{
+		advance();
+		prev = OVERRIDE_DEPTH_TEST;
+		return new OverrideDepthTest(this);
 	}
 
 	public inline function readOverrideMatrix():OverrideMatrixView
@@ -996,6 +1008,28 @@ abstract OverrideBlendModeView(DrawCommandReader)
 	private inline function get_blendMode():BlendMode
 	{
 		return cast this.obj(0);
+	}
+}
+
+abstract OverrideDepthTest(DrawCommandReader)
+{
+	public inline function new(d:DrawCommandReader)
+	{
+		this = d;
+	}
+
+	public var depthTest(get, never):Bool;
+
+	private inline function get_depthTest():Bool
+	{
+		return this.bool(0);
+	}
+
+	public var compareMode(get, never):Context3DCompareMode;
+
+	private inline function get_compareMode():Context3DCompareMode
+	{
+		return this.obj(0);
 	}
 }
 

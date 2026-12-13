@@ -7,6 +7,7 @@ import openfl.desktop.Icon;
 import openfl.errors.IllegalOperationError;
 import openfl.errors.ArgumentError;
 import openfl.errors.Error;
+import openfl.utils.ByteArray;
 import openfl.events.Event;
 import openfl.events.IOErrorEvent;
 import openfl.net.FileFilter;
@@ -2174,9 +2175,30 @@ class File extends FileReference
 		}
 		return lastIndex != -1 ? new File(__path.substring(0, (lastIndex - path.length) + path.length)) : null;
 	}
+
+	public static inline function getFileBytes(path:String):ByteArray
+	{
+		return sys.io.File.getBytes(path);
+	}
+
+	public static inline function getFileText(path:String):String
+	{
+		return sys.io.File.getContent(path);
+	}
+
+	public static inline function saveBytes(path:String, bytes:ByteArray):Void
+	{
+		sys.io.File.saveBytes(path, bytes);
+	}
+
+	public static inline function saveText(path:String, text:String):Void
+	{
+		sys.io.File.saveContent(path, text);
+	}
 }
 #else
 #if air
 typedef File = flash.filesystem.File;
 #end
 #end
+

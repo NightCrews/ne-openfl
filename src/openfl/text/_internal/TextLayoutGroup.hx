@@ -14,6 +14,7 @@ class TextLayoutGroup
 	public var ascent:Float;
 	public var descent:Float;
 	public var endIndex:Int;
+	public var firstLineOfParagraph:Bool;
 	public var format:TextFormat;
 	public var height:Float;
 	public var leading:Int;

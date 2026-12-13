@@ -10,6 +10,7 @@ import openfl.display.JointStyle;
 import openfl.display.LineScaleMode;
 import openfl.display.SpreadMethod;
 import openfl.display.TriangleCulling;
+import openfl.display3D.Context3DCompareMode;
 import openfl.geom.Matrix;
 import openfl.Vector;
 
@@ -131,6 +132,9 @@ class DrawCommandBuffer
 				case MOVE_TO:
 					var c = data.readMoveTo();
 					moveTo(c.x, c.y);
+				case OVERRIDE_DEPTH_TEST:
+					var c = data.readOverrideDepthTest();
+					overrideDepthTest(c.depthTest, c.compareMode);
 				case OVERRIDE_MATRIX:
 					var c = data.readOverrideMatrix();
 					overrideMatrix(c.matrix);
@@ -407,6 +411,15 @@ class DrawCommandBuffer
 
 		types.push(OVERRIDE_BLEND_MODE);
 		o.push(blendMode);
+	}
+
+	public function overrideDepthTest(depthTest:Bool, compareMode:Context3DCompareMode):Void
+	{
+		prepareWrite();
+
+		types.push(OVERRIDE_DEPTH_TEST);
+		b.push(depthTest);
+		o.push(compareMode);
 	}
 
 	public function overrideMatrix(matrix:Matrix):Void

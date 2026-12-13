@@ -476,6 +476,9 @@ class MouseEvent extends Event
 	**/
 	public var commandKey:Bool;
 
+	public var deltaX:Float;
+	public var deltaY:Float;
+
 	/**
 		Indicates whether the Control key is activated on Mac and whether the
 		Ctrl key is activated on Windows or Linux.

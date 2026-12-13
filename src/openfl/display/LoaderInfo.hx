@@ -1,6 +1,7 @@
 package openfl.display;
 
 #if !flash
+import openfl.utils.AssetLibrary;
 import openfl.events.EventDispatcher;
 import openfl.events.Event;
 import openfl.events.ProgressEvent;
@@ -156,6 +157,11 @@ class LoaderInfo extends EventDispatcher
 							  Flash Player Developer Center Topic:
 							  [Security](http://www.adobe.com/go/devnet_security_en).
 	**/
+	public var assetLibrary(default, null):AssetLibrary;
+
+	/**
+		The bytes associated with a LoaderInfo object.
+	**/
 	public var bytes(default, null):ByteArray;
 
 	/**
@@ -238,7 +244,7 @@ class LoaderInfo extends EventDispatcher
 					  requested information.
 		@throws Error If the file is not a SWF file.
 	**/
-	public var frameRate(default, null):Float;
+	public var frameRate(default, null):Float = -1;
 
 	/**
 		The nominal height of the loaded file. This value might differ from the
@@ -248,7 +254,7 @@ class LoaderInfo extends EventDispatcher
 		@throws Error If the file is not downloaded sufficiently to retrieve the
 					  requested information.
 	**/
-	public var height(default, null):Int;
+	public var height(default, null):Int = -1;
 
 	// @:noCompletion @:dox(hide) @:require(flash10_1) public var isURLInaccessible (default, null):Bool;
 
@@ -382,7 +388,7 @@ class LoaderInfo extends EventDispatcher
 		@throws Error If the file is not downloaded sufficiently to retrieve the
 					  requested information.
 	**/
-	public var width(default, null):Int;
+	public var width(default, null):Int = -1;
 
 	@:noCompletion private var __completed:Bool;
 

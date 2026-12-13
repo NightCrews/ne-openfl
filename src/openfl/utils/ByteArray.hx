@@ -1545,6 +1545,12 @@ abstract ByteArray(ByteArrayData) from ByteArrayData to ByteArrayData
 		return readUTFBytes(bytesCount);
 	}
 
+	public function readLargeUTF():String
+	{
+		var bytesCount:Int = readUnsignedInt();
+		return readUTFBytes(bytesCount);
+	}
+
 	public function readUTFBytes(length:Int):String
 	{
 		if (position + length > __length)
@@ -1750,6 +1756,14 @@ abstract ByteArray(ByteArrayData) from ByteArrayData to ByteArrayData
 		var bytes = Bytes.ofString(value);
 
 		writeShort(bytes.length);
+		writeBytes(bytes);
+	}
+
+	public function writeLargeUTF(value:String):Void
+	{
+		var bytes:Bytes = Bytes.ofString(value);
+
+		writeUnsignedInt(bytes.length);
 		writeBytes(bytes);
 	}
 

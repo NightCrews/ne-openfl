@@ -203,6 +203,11 @@ class DisplayObjectContainer extends InteractiveObject
 	**/
 	public function addChildAt(child:DisplayObject, index:Int):DisplayObject
 	{
+		return __addChildAt(child, index);
+	}
+
+	@:noCompletion private function __addChildAt(child:DisplayObject, index:Int):DisplayObject
+	{
 		if (child == null)
 		{
 			var error = new TypeError("Error #2007: Parameter child must be non-null.");
@@ -466,6 +471,11 @@ class DisplayObjectContainer extends InteractiveObject
 	**/
 	public function removeChild(child:DisplayObject):DisplayObject
 	{
+		return __removeChild(child);
+	}
+
+	@:noCompletion private function __removeChild(child:DisplayObject):DisplayObject
+	{
 		if (child != null && child.parent == this)
 		{
 			child.__setTransformDirty();
@@ -520,6 +530,11 @@ class DisplayObjectContainer extends InteractiveObject
 							  call the `Security.allowDomain()` method.
 	**/
 	public function removeChildAt(index:Int):DisplayObject
+	{
+		return __removeChildAt(index);
+	}
+
+	@:noCompletion private function __removeChildAt(index:Int):DisplayObject
 	{
 		if (index >= 0 && index < __children.length)
 		{
