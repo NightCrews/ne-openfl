@@ -302,6 +302,7 @@ class Shader
 	@:noCompletion private var __numPasses:Int;
 	@:noCompletion private var __paramBool:Array<ShaderParameter<Bool>>;
 	@:noCompletion private var __paramFloat:Array<ShaderParameter<Float>>;
+	@:noCompletion private var __paramIndexByName:Map<String, Int>;
 	@:noCompletion private var __paramInt:Array<ShaderParameter<Int>>;
 	@:noCompletion private var __position:ShaderParameter<Float>;
 	@:noCompletion private var __textureCoord:ShaderParameter<Float>;
@@ -668,6 +669,7 @@ class Shader
 			__paramBool = new Array();
 			__paramFloat = new Array();
 			__paramInt = new Array();
+			__paramIndexByName = null;
 
 			__processGLData(glVertexSource, "attribute");
 			__processGLData(glVertexSource, "in");
@@ -767,6 +769,31 @@ class Shader
 				}
 			}
 		}
+	}
+
+	@:noCompletion private function __getParamIndex(name:String):Int
+	{
+		if (__paramIndexByName == null)
+		{
+			__paramIndexByName = new Map();
+
+			var index = 0;
+			for (parameter in __paramBool)
+			{
+				__paramIndexByName.set(parameter.name, index++);
+			}
+			for (parameter in __paramFloat)
+			{
+				__paramIndexByName.set(parameter.name, index++);
+			}
+			for (parameter in __paramInt)
+			{
+				__paramIndexByName.set(parameter.name, index++);
+			}
+		}
+
+		var index = __paramIndexByName.get(name);
+		return index == null ? -1 : index;
 	}
 
 	@:noCompletion private function __processGLData(source:String, storageType:String):Void
@@ -1075,6 +1102,8 @@ class Shader
 		var overrideFloatValue:Array<Float> = null;
 		var overrideIntValue:Array<Int> = null;
 
+		final hasUnresolvedOverrides = shaderBuffer.overrideHasUnresolved;
+
 		for (i in 0...shaderBuffer.paramCount)
 		{
 			hasOverride = false;
@@ -1083,13 +1112,25 @@ class Shader
 			{
 				boolRef = shaderBuffer.paramRefs_Bool[boolIndex];
 
-				for (j in 0...shaderBuffer.overrideBoolCount)
+				if (hasUnresolvedOverrides)
 				{
-					if (boolRef.name == shaderBuffer.overrideBoolNames[j])
+					for (j in 0...shaderBuffer.overrideBoolCount)
 					{
-						overrideBoolValue = shaderBuffer.overrideBoolValues[j];
+						if (boolRef.name == shaderBuffer.overrideBoolNames[j])
+						{
+							overrideBoolValue = shaderBuffer.overrideBoolValues[j];
+							hasOverride = true;
+							break;
+						}
+					}
+				}
+				else
+				{
+					final slot = shaderBuffer.overrideBoolMap[i];
+					if (slot >= 0)
+					{
+						overrideBoolValue = shaderBuffer.overrideBoolValues[slot];
 						hasOverride = true;
-						break;
 					}
 				}
 
@@ -1108,13 +1149,25 @@ class Shader
 			{
 				floatRef = shaderBuffer.paramRefs_Float[floatIndex];
 
-				for (j in 0...shaderBuffer.overrideFloatCount)
+				if (hasUnresolvedOverrides)
 				{
-					if (floatRef.name == shaderBuffer.overrideFloatNames[j])
+					for (j in 0...shaderBuffer.overrideFloatCount)
 					{
-						overrideFloatValue = shaderBuffer.overrideFloatValues[j];
+						if (floatRef.name == shaderBuffer.overrideFloatNames[j])
+						{
+							overrideFloatValue = shaderBuffer.overrideFloatValues[j];
+							hasOverride = true;
+							break;
+						}
+					}
+				}
+				else
+				{
+					final slot = shaderBuffer.overrideFloatMap[i];
+					if (slot >= 0)
+					{
+						overrideFloatValue = shaderBuffer.overrideFloatValues[slot];
 						hasOverride = true;
-						break;
 					}
 				}
 
@@ -1133,13 +1186,25 @@ class Shader
 			{
 				intRef = shaderBuffer.paramRefs_Int[intIndex];
 
-				for (j in 0...shaderBuffer.overrideIntCount)
+				if (hasUnresolvedOverrides)
 				{
-					if (intRef.name == shaderBuffer.overrideIntNames[j])
+					for (j in 0...shaderBuffer.overrideIntCount)
 					{
-						overrideIntValue = cast shaderBuffer.overrideIntValues[j];
+						if (intRef.name == shaderBuffer.overrideIntNames[j])
+						{
+							overrideIntValue = cast shaderBuffer.overrideIntValues[j];
+							hasOverride = true;
+							break;
+						}
+					}
+				}
+				else
+				{
+					final slot = shaderBuffer.overrideIntMap[i];
+					if (slot >= 0)
+					{
+						overrideIntValue = cast shaderBuffer.overrideIntValues[slot];
 						hasOverride = true;
-						break;
 					}
 				}
 

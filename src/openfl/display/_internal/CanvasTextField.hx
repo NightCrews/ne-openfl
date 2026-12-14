@@ -1,6 +1,5 @@
 package openfl.display._internal;
 
-#if !flash
 import openfl.text._internal.HTMLParser;
 import openfl.text._internal.TextEngine;
 import openfl.display.BitmapData;
@@ -16,6 +15,7 @@ import js.Browser;
 #end
 
 @:access(openfl.text._internal.TextEngine)
+@:access(openfl.display.BitmapData)
 @:access(openfl.display.Graphics)
 @:access(openfl.geom.Matrix)
 @:access(openfl.text.TextField)
@@ -95,6 +95,14 @@ class CanvasTextField
 		var pixelRatio = renderer.__pixelRatio;
 		#end
 
+		if (graphics.__bitmapScaleX != pixelRatio || graphics.__bitmapScaleY != pixelRatio)
+		{
+			// the TextField might have rendered in a context that requires a
+			// different pixel ratio than normal, such as when drawing to
+			// BitmapData.
+			graphics.__softwareDirty = true;
+		}
+
 		graphics.__update(renderer.__worldTransform, pixelRatio);
 
 		if (textField.__dirty || graphics.__softwareDirty)
@@ -145,7 +153,7 @@ class CanvasTextField
 
 				if (clearRect == null)
 				{
-					clearRect = untyped #if haxe4 js.Syntax.code #else __js__ #end ("(typeof navigator !== 'undefined' && typeof navigator['isCocoonJS'] !== 'undefined')");
+					clearRect = untyped js.Syntax.code("(typeof navigator !== 'undefined' && typeof navigator['isCocoonJS'] !== 'undefined')");
 				}
 
 				if (clearRect)
@@ -211,6 +219,10 @@ class CanvasTextField
 
 						context.font = TextEngine.getFont(group.format);
 						context.fillStyle = color;
+						if (textEngine.__useLetterSpacing)
+						{
+							Reflect.setField(context, "letterSpacing", group.format.letterSpacing + "px");
+						}
 
 						context.fillText(text.substring(group.startIndex, group.endIndex), group.offsetX
 							+ scrollX
@@ -300,9 +312,9 @@ class CanvasTextField
 
 								if (start != null && end != null)
 								{
-									context.fillStyle = "#000000";
+									context.fillStyle = "#" + StringTools.hex(textField.selectionHighlightColor & 0xFFFFFF, 6);
 									context.fillRect(start.x + scrollX - bounds.x, start.y + scrollY, end.x - start.x, group.height);
-									context.fillStyle = "#FFFFFF";
+									context.fillStyle = "#" + StringTools.hex(textField.selectionTextColor & 0xFFFFFF, 6);
 
 									// TODO: fill only once
 
@@ -320,6 +332,19 @@ class CanvasTextField
 							var descent = Math.floor(group.ascent * 0.185);
 							var x = group.offsetX + scrollX - bounds.x;
 							var y = Math.ceil(group.offsetY + scrollY + group.ascent - bounds.y) + descent + 0.5;
+							context.moveTo(x, y);
+							context.lineTo(x + group.width, y);
+							context.stroke();
+							context.closePath();
+						}
+
+						if (group.format.strikethrough)
+						{
+							context.beginPath();
+							context.strokeStyle = color;
+							context.lineWidth = 1;
+							var x = group.offsetX + scrollX - bounds.x;
+							var y = Math.ceil(group.offsetY + scrollY + 2.0 * group.ascent / 3.0 - bounds.y);
 							context.moveTo(x, y);
 							context.lineTo(x + group.width, y);
 							context.stroke();
@@ -375,9 +400,30 @@ class CanvasTextField
 					}
 				}
 
-				graphics.__bitmap = BitmapData.fromCanvas(textField.__graphics.__canvas);
-				graphics.__bitmapScale = pixelRatio;
+				if (graphics.__bitmap == null)
+				{
+					graphics.__bitmap = BitmapData.fromCanvas(graphics.__canvas);
+				}
+				else if (graphics.__bitmap.width != graphics.__canvas.width || graphics.__bitmap.height != graphics.__canvas.height)
+				{
+					var texture = graphics.__bitmap.__texture;
+					if (texture != null)
+					{
+						texture.dispose();
+					}
+					graphics.__bitmap = BitmapData.fromCanvas(graphics.__canvas);
+				}
+				else
+				{
+					// optimization: if the size of the canvas hasn't changed,
+					// we can re-use the same BitmapData.
+					graphics.__bitmap.image.version++;
+				}
+
+				graphics.__bitmapScaleX = pixelRatio;
+				graphics.__bitmapScaleY = pixelRatio;
 				graphics.__visible = true;
+				graphics.__managed = true;
 				textField.__dirty = false;
 				graphics.__softwareDirty = false;
 				graphics.__dirty = false;
@@ -451,4 +497,3 @@ class CanvasTextField
 		CanvasDisplayObject.renderDrawableMask(textField, renderer);
 	}
 }
-#end

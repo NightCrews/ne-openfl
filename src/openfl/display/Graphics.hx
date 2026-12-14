@@ -100,6 +100,8 @@ import js.html.CanvasRenderingContext2D;
 	#end
 	@:noCompletion private var __bitmap:BitmapData;
 	@:noCompletion private var __bitmapScale:Float;
+	@:noCompletion private var __bitmapScaleX:Float;
+	@:noCompletion private var __bitmapScaleY:Float;
 
 	@:noCompletion private function new(owner:DisplayObject)
 	{
@@ -116,6 +118,8 @@ import js.html.CanvasRenderingContext2D;
 		__height = 0;
 
 		__bitmapScale = 1;
+		__bitmapScaleX = 1;
+		__bitmapScaleY = 1;
 
 		__shaderBufferPool = new ObjectPool<ShaderBuffer>(function() return new ShaderBuffer());
 

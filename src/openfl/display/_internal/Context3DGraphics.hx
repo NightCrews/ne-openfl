@@ -318,6 +318,15 @@ class Context3DGraphics
 						vertexBufferPosition += length * dataPerVertex;
 					}
 
+				case DRAW_ELLIPSE:
+					var c = data.readDrawEllipse();
+					vertexBufferPosition += writeShapeVertexData(graphics, c.x, c.y, c.width, c.height, c.width, c.height, vertexBufferPosition);
+
+				case DRAW_ROUND_RECT:
+					var c = data.readDrawRoundRect();
+					vertexBufferPosition += writeShapeVertexData(graphics, c.x, c.y, c.width, c.height, c.ellipseWidth,
+						c.ellipseHeight != null ? c.ellipseHeight : c.ellipseWidth, vertexBufferPosition);
+
 				case END_FILL:
 					bitmap = null;
 
@@ -429,6 +438,17 @@ class Context3DGraphics
 					}
 
 				case DRAW_RECT:
+					if (hasColorFill)
+					{
+						data.skip(type);
+					}
+					else
+					{
+						data.destroy();
+						return false;
+					}
+
+				case DRAW_ELLIPSE, DRAW_ROUND_RECT:
 					if (hasColorFill)
 					{
 						data.skip(type);
@@ -722,6 +742,74 @@ class Context3DGraphics
 								renderer.__clearShader();
 							}
 
+						case DRAW_ELLIPSE, DRAW_ROUND_RECT:
+							if (fill != null)
+							{
+								var x:Float, y:Float, width:Float, height:Float, ellipseWidth:Float, ellipseHeight:Float;
+
+								if (type == DRAW_ELLIPSE)
+								{
+									var c = data.readDrawEllipse();
+									x = c.x;
+									y = c.y;
+									width = c.width;
+									height = c.height;
+									ellipseWidth = width;
+									ellipseHeight = height;
+								}
+								else
+								{
+									var c = data.readDrawRoundRect();
+									x = c.x;
+									y = c.y;
+									width = c.width;
+									height = c.height;
+									ellipseWidth = c.ellipseWidth;
+									ellipseHeight = c.ellipseHeight != null ? c.ellipseHeight : ellipseWidth;
+								}
+
+								var length = getShapeVertexCount(width, height, ellipseWidth, ellipseHeight);
+
+								#if lime
+								var color:ARGB = (fill : ARGB);
+								tempColorTransform.__identity();
+								tempColorTransform.redOffset = color.r;
+								tempColorTransform.greenOffset = color.g;
+								tempColorTransform.blueOffset = color.b;
+								#end
+								tempColorTransform.__combine(graphics.__owner.__worldColorTransform);
+
+								var shader = maskRender ? renderer.__maskShader : renderer.__initGraphicsShader(null);
+								renderer.setShader(shader);
+								renderer.applyMatrix(renderer.__getMatrix(graphics.__owner.__renderTransform, AUTO));
+								renderer.applyBitmapData(blankBitmapData, true, false);
+								#if lime
+								renderer.applyAlpha((color.a / 0xFF) * graphics.__owner.__worldAlpha);
+								#end
+								renderer.applyColorTransform(tempColorTransform);
+								renderer.updateShader();
+
+								if (shader.__position != null) context.setVertexBufferAt(shader.__position.index, graphics.__vertexBuffer,
+									vertexBufferPosition, FLOAT_2);
+								if (shader.__textureCoord != null) context.setVertexBufferAt(shader.__textureCoord.index, graphics.__vertexBuffer,
+									vertexBufferPosition + 2, FLOAT_2);
+
+								context.setCulling(NONE);
+								context.__drawTriangles(0, length);
+
+								vertexBufferPosition += length * 4;
+
+								#if gl_stats
+								Context3DStats.incrementDrawCall(DrawCallContext.STAGE);
+								#end
+
+								renderer.__clearShader();
+							}
+							else
+							{
+								data.skip(type);
+							}
+
 						case DRAW_TRIANGLES:
 							var c = data.readDrawTriangles();
 							var vertices = c.vertices;
@@ -911,6 +999,93 @@ class Context3DGraphics
 				graphics.__triangleIndexBufferData = newBuffer;
 			}
 		}
+	}
+
+	private static function getShapeSegmentCount(radiusX:Float, radiusY:Float):Int
+	{
+		var radius = Math.max(Math.abs(radiusX), Math.abs(radiusY));
+		var segments = Std.int(radius / 3);
+		return segments < 4 ? 4 : (segments > 16 ? 16 : segments);
+	}
+
+	private static function getShapeVertexCount(width:Float, height:Float, ellipseWidth:Float, ellipseHeight:Float):Int
+	{
+		var radiusX = Math.min(Math.abs(ellipseWidth) * 0.5, Math.abs(width) * 0.5);
+		var radiusY = Math.min(Math.abs(ellipseHeight) * 0.5, Math.abs(height) * 0.5);
+		return getShapeSegmentCount(radiusX, radiusY) * 4 * 3;
+	}
+
+	private static function getRoundRectPoints(x:Float, y:Float, width:Float, height:Float, ellipseWidth:Float, ellipseHeight:Float):Array<Float>
+	{
+		var w = Math.abs(width);
+		var h = Math.abs(height);
+		var left = width < 0 ? x + width : x;
+		var top = height < 0 ? y + height : y;
+		var right = left + w;
+		var bottom = top + h;
+
+		var radiusX = Math.min(Math.abs(ellipseWidth) * 0.5, w * 0.5);
+		var radiusY = Math.min(Math.abs(ellipseHeight) * 0.5, h * 0.5);
+		var segments = getShapeSegmentCount(radiusX, radiusY);
+
+		var centersX = [left + radiusX, right - radiusX, right - radiusX, left + radiusX];
+		var centersY = [top + radiusY, top + radiusY, bottom - radiusY, bottom - radiusY];
+		var startAngles = [Math.PI, Math.PI * 1.5, 0.0, Math.PI * 0.5];
+
+		var points:Array<Float> = [];
+
+		for (corner in 0...4)
+		{
+			var centerX = centersX[corner];
+			var centerY = centersY[corner];
+			var startAngle = startAngles[corner];
+
+			for (i in 0...segments)
+			{
+				var angle = startAngle + (i / segments) * Math.PI * 0.5;
+				points.push(centerX + Math.cos(angle) * radiusX);
+				points.push(centerY + Math.sin(angle) * radiusY);
+			}
+		}
+
+		return points;
+	}
+
+	private static function writeShapeVertexData(graphics:Graphics, x:Float, y:Float, width:Float, height:Float, ellipseWidth:Float,
+			ellipseHeight:Float, vertexOffset:Int):Int
+	{
+		var points = getRoundRectPoints(x, y, width, height, ellipseWidth, ellipseHeight);
+		var count = Std.int(points.length / 2);
+		var vertexCount = count * 3;
+
+		resizeVertexBuffer(graphics, false, vertexOffset + vertexCount * 4);
+
+		var vertexBufferData = graphics.__vertexBufferData;
+		var centerX = x + width * 0.5;
+		var centerY = y + height * 0.5;
+		var offset = vertexOffset;
+
+		for (i in 0...count)
+		{
+			var next = (i + 1) % count;
+
+			vertexBufferData[offset++] = centerX;
+			vertexBufferData[offset++] = centerY;
+			vertexBufferData[offset++] = 0.5;
+			vertexBufferData[offset++] = 0.5;
+
+			vertexBufferData[offset++] = points[i * 2];
+			vertexBufferData[offset++] = points[i * 2 + 1];
+			vertexBufferData[offset++] = 0.5;
+			vertexBufferData[offset++] = 0.5;
+
+			vertexBufferData[offset++] = points[next * 2];
+			vertexBufferData[offset++] = points[next * 2 + 1];
+			vertexBufferData[offset++] = 0.5;
+			vertexBufferData[offset++] = 0.5;
+		}
+
+		return vertexCount;
 	}
 
 	private static function resizeVertexBuffer(graphics:Graphics, hasUVTData:Bool, length:Int):Void
