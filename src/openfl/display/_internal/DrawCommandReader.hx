@@ -1,6 +1,5 @@
 package openfl.display._internal;
 
-#if !flash
 import openfl.display.BitmapData;
 import openfl.display.BlendMode;
 import openfl.display.CapsStyle;
@@ -14,15 +13,15 @@ import openfl.display3D.Context3DCompareMode;
 import openfl.geom.Matrix;
 import openfl.Vector;
 
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @:allow(openfl.display._internal)
 @:access(openfl.display._internal)
 @SuppressWarnings("checkstyle:FieldDocComment")
 class DrawCommandReader
 {
+	// openfl's rendering is designed to be on the main thread only, so this
+	// variable won't be accessed by multiple views at the same time
+	private static var __tempMatrix:Matrix = new Matrix();
+
 	public var buffer:DrawCommandBuffer;
 
 	private var bPos:Int;
@@ -47,18 +46,19 @@ class DrawCommandReader
 		switch (prev)
 		{
 			case BEGIN_BITMAP_FILL:
-				oPos += 2; // bitmap, matrix
+				oPos += 1; // bitmap
 				bPos += 2; // repeat, smooth
+				fPos += 6; // matrix (6 float values)
 
 			case BEGIN_FILL:
 				iPos += 1; // color
 				fPos += 1; // alpha
 
 			case BEGIN_GRADIENT_FILL:
-				oPos += 4; // type, matrix, spreadMethod, interpolationMethod
+				oPos += 3; // type, spreadMethod, interpolationMethod
 				iiPos += 2; // colors, ratios
 				ffPos += 1; // alphas
-				fPos += 1; // focalPointRatio
+				fPos += 7; // matrix (6 float values), focalPointRatio
 
 			case BEGIN_SHADER_FILL:
 				oPos += 1; // shaderBuffer
@@ -92,14 +92,15 @@ class DrawCommandReader
 				// no parameters
 
 			case LINE_BITMAP_STYLE:
-				oPos += 2; // bitmap, matrix
+				oPos += 1; // bitmap
 				bPos += 2; // repeat, smooth
+				fPos += 6; // matrix (6 float values)
 
 			case LINE_GRADIENT_STYLE:
-				oPos += 4; // type, matrix, spreadMethod, interpolationMethod
+				oPos += 3; // type, spreadMethod, interpolationMethod
 				iiPos += 2; // colors, ratios
 				ffPos += 1; // alphas
-				fPos += 1; // focalPointRatio
+				fPos += 7; // matrix (6 float values), focalPointRatio
 
 			case LINE_STYLE:
 				oPos += 4; // thickness, scaleMode, caps, joints
@@ -116,12 +117,12 @@ class DrawCommandReader
 			case OVERRIDE_BLEND_MODE:
 				oPos += 1; // blendMode
 
+			case OVERRIDE_MATRIX:
+				fPos += 6; // matrix (6 float values)
+
 			case OVERRIDE_DEPTH_TEST:
 				bPos += 1; // depthTest
 				oPos += 1; // compareMode
-
-			case OVERRIDE_MATRIX:
-				oPos += 1; // matrix
 
 			case WINDING_EVEN_ODD, WINDING_NON_ZERO:
 				// no parameters
@@ -301,13 +302,6 @@ class DrawCommandReader
 		return new OverrideBlendModeView(this);
 	}
 
-	public inline function readOverrideDepthTest():OverrideDepthTest
-	{
-		advance();
-		prev = OVERRIDE_DEPTH_TEST;
-		return new OverrideDepthTest(this);
-	}
-
 	public inline function readOverrideMatrix():OverrideMatrixView
 	{
 		advance();
@@ -327,6 +321,13 @@ class DrawCommandReader
 		advance();
 		prev = WINDING_NON_ZERO;
 		return new WindingNonZeroView(this);
+	}
+
+	public inline function readOverrideDepthTest():OverrideDepthTest
+	{
+		advance();
+		prev = OVERRIDE_DEPTH_TEST;
+		return new OverrideDepthTest(this);
 	}
 
 	public function reset():Void
@@ -360,7 +361,8 @@ abstract BeginBitmapFillView(DrawCommandReader)
 
 	private inline function get_matrix():Matrix
 	{
-		return cast this.obj(1);
+		DrawCommandReader.__tempMatrix.setTo(this.float(0), this.float(1), this.float(2), this.float(3), this.float(4), this.float(5));
+		return DrawCommandReader.__tempMatrix;
 	}
 
 	public var repeat(get, never):Bool;
@@ -439,28 +441,29 @@ abstract BeginGradientFillView(DrawCommandReader)
 
 	private inline function get_matrix():Matrix
 	{
-		return cast this.obj(1);
+		DrawCommandReader.__tempMatrix.setTo(this.float(0), this.float(1), this.float(2), this.float(3), this.float(4), this.float(5));
+		return DrawCommandReader.__tempMatrix;
 	}
 
 	public var spreadMethod(get, never):SpreadMethod;
 
 	private inline function get_spreadMethod():SpreadMethod
 	{
-		return cast this.obj(2);
+		return cast this.obj(1);
 	}
 
 	public var interpolationMethod(get, never):InterpolationMethod;
 
 	private inline function get_interpolationMethod():InterpolationMethod
 	{
-		return cast this.obj(3);
+		return cast this.obj(2);
 	}
 
 	public var focalPointRatio(get, never):Float;
 
 	private inline function get_focalPointRatio():Float
 	{
-		return cast this.float(0);
+		return cast this.float(6);
 	}
 }
 
@@ -807,7 +810,8 @@ abstract LineBitmapStyleView(DrawCommandReader)
 
 	private inline function get_matrix():Matrix
 	{
-		return cast this.obj(1);
+		DrawCommandReader.__tempMatrix.setTo(this.float(0), this.float(1), this.float(2), this.float(3), this.float(4), this.float(5));
+		return DrawCommandReader.__tempMatrix;
 	}
 
 	public var repeat(get, never):Bool;
@@ -864,28 +868,29 @@ abstract LineGradientStyleView(DrawCommandReader)
 
 	private inline function get_matrix():Matrix
 	{
-		return cast this.obj(1);
+		DrawCommandReader.__tempMatrix.setTo(this.float(0), this.float(1), this.float(2), this.float(3), this.float(4), this.float(5));
+		return DrawCommandReader.__tempMatrix;
 	}
 
 	public var spreadMethod(get, never):SpreadMethod;
 
 	private inline function get_spreadMethod():SpreadMethod
 	{
-		return cast this.obj(2);
+		return cast this.obj(1);
 	}
 
 	public var interpolationMethod(get, never):InterpolationMethod;
 
 	private inline function get_interpolationMethod():InterpolationMethod
 	{
-		return cast this.obj(3);
+		return cast this.obj(2);
 	}
 
 	public var focalPointRatio(get, never):Float;
 
 	private inline function get_focalPointRatio():Float
 	{
-		return cast this.float(0);
+		return cast this.float(6);
 	}
 }
 
@@ -1012,6 +1017,38 @@ abstract OverrideBlendModeView(DrawCommandReader)
 	}
 }
 
+abstract OverrideMatrixView(DrawCommandReader)
+{
+	public inline function new(d:DrawCommandReader)
+	{
+		this = d;
+	}
+
+	public var matrix(get, never):Matrix;
+
+	private inline function get_matrix():Matrix
+	{
+		DrawCommandReader.__tempMatrix.setTo(this.float(0), this.float(1), this.float(2), this.float(3), this.float(4), this.float(5));
+		return DrawCommandReader.__tempMatrix;
+	}
+}
+
+abstract WindingEvenOddView(DrawCommandReader)
+{
+	public inline function new(d:DrawCommandReader)
+	{
+		this = d;
+	}
+}
+
+abstract WindingNonZeroView(DrawCommandReader)
+{
+	public inline function new(d:DrawCommandReader)
+	{
+		this = d;
+	}
+}
+
 abstract OverrideDepthTest(DrawCommandReader)
 {
 	public inline function new(d:DrawCommandReader)
@@ -1033,35 +1070,3 @@ abstract OverrideDepthTest(DrawCommandReader)
 		return this.obj(0);
 	}
 }
-
-abstract OverrideMatrixView(DrawCommandReader)
-{
-	public inline function new(d:DrawCommandReader)
-	{
-		this = d;
-	}
-
-	public var matrix(get, never):Matrix;
-
-	private inline function get_matrix():Matrix
-	{
-		return cast this.obj(0);
-	}
-}
-
-abstract WindingEvenOddView(DrawCommandReader)
-{
-	public inline function new(d:DrawCommandReader)
-	{
-		this = d;
-	}
-}
-
-abstract WindingNonZeroView(DrawCommandReader)
-{
-	public inline function new(d:DrawCommandReader)
-	{
-		this = d;
-	}
-}
-#end

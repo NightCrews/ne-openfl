@@ -1,7 +1,5 @@
 package openfl.utils;
 
-import funkin.backend.ClientPrefs;
-import funkin.backend.system.modules.OptimizedBitmapData;
 import openfl.utils._internal.Log;
 import openfl.display.BitmapData;
 import openfl.display.MovieClip;
@@ -12,12 +10,9 @@ import openfl.media.Sound;
 import openfl.text.Font;
 #if lime
 import lime.app.Promise;
+import lime.media.AudioBuffer;
 import lime.utils.AssetLibrary as LimeAssetLibrary;
 import lime.utils.Assets as LimeAssets;
-#end
-#if lime_vorbis
-import lime.media.AudioBuffer;
-import lime.media.vorbis.VorbisFile;
 #end
 
 /**
@@ -41,21 +36,17 @@ import lime.media.vorbis.VorbisFile;
 	@see [Working with font assets](https://books.openfl.org/openfl-developers-guide/using-the-textfield-class/working-with-font-assets.html)
 	@see [Working with sound assets](https://books.openfl.org/openfl-developers-guide/working-with-sound/working-with-sound-assets.html)
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @:access(openfl.display.BitmapData)
 @:access(openfl.display.Sprite)
+@:access(openfl.events.Event)
 @:access(openfl.text.Font)
 @:access(openfl.utils.AssetLibrary)
 class Assets
 {
-	public static var cache:IAssetCache = new AssetCache();
-
-	// CNE compatibility flags
 	public static var allowCompressedTextures:Bool = true;
 	public static var allowHardwareTextures:Bool = true;
+
+	public static var cache:IAssetCache = new AssetCache();
 
 	@:noCompletion private static var dispatcher:EventDispatcher #if !macro = new EventDispatcher() #end;
 	private static var libraryBindings:Map<String, AssetLibrary> = new Map();
@@ -89,7 +80,6 @@ class Assets
 		if (allowCompressedTextures == null) allowCompressedTextures = Assets.allowCompressedTextures;
 
 		#if lime
-		#if !flash
 		if (allowCompressedTextures)
 		{
 			if (id != null && haxe.io.Path.extension(id) == "png")
@@ -104,7 +94,6 @@ class Assets
 				type = AssetType.BINARY;
 			}
 		}
-		#end
 
 		return LimeAssets.exists(id, cast type);
 		#else
@@ -113,22 +102,43 @@ class Assets
 	}
 
 	/**
-		Gets an instance of an embedded bitmap
+		Gets an instance of an embedded bitmap.
 
-		``` haxe
+		```haxe
 		var bitmap = new Bitmap (Assets.getBitmapData ("image.png"));
 		```
+
+		_Note:_ This method may behave differently, depending on the target
+		platform. On targets that can quickly create new BitmapData instances
+		synchronously, every call to `Assets.getBitmapData()` with the same ID
+		will return a BitmapData instance with its own separate copy of the
+		underlying image data. However, on other targets where loading
+		BitmapData synchronously is unacceptably slow, or where BitmapData may
+		not be loaded synchronously at all (meaning that there is no choice but
+		to load it asynchronously), every call to `Assets.getBitmapData()` with
+		the same ID may return a BitmapData instance that shares the same
+		underlying image data each time.
+
+		With that in mind, modifying or disposing the contents of the BitmapData
+		returned by `Assets.getBitmapData()` may affect the results of future
+		calls to `Assets.getBitmapData()` on some targets. To access a
+		BitmapData instance that may be modified or disposed without affecting
+		future calls to `Assets.getBitmapData()`, call the BitmapData instance's
+		`clone()` method to manually create a copy.
+
 		@param	id		The ID or asset path for the bitmap
 		@param	useCache		(Optional) Whether to allow use of the asset cache (Default: true)
-		@param  allowCompressedTextures		(Optional) Wether to allow compressed textures to be used to get this bitmap (Default: true)
-		@param	pushToGPU		Whenever the image should be immediately pushed to GPU.
+		@param  allowHardwareTextures		(Optional) Whether to immediately push to GPU after getting this bitmap (Default: true)
+		@param  allowCompressedTextures		(Optional) Whether to allow compressed textures to be used to get this bitmap (Default: true)
 		@return		A new BitmapData object
 
 		@see [Working with bitmap assets](https://books.openfl.org/openfl-developers-guide/working-with-bitmaps/working-with-bitmap-assets.html)
 	**/
-	public static function getBitmapData(id:String, useCache:Bool = true, allowCompressedTextures:Bool = true, pushToGPU:Bool = true,
-			?vramOnly:Bool = false):BitmapData
+	public static function getBitmapData(id:String, useCache:Bool = true, ?allowHardwareTextures:Null<Bool>, ?allowCompressedTextures:Null<Bool>):BitmapData
 	{
+		if (allowCompressedTextures == null) allowCompressedTextures = Assets.allowCompressedTextures;
+		if (allowHardwareTextures == null) allowHardwareTextures = Assets.allowHardwareTextures;
+
 		#if (lime && tools && !display)
 		if (useCache && cache.enabled && cache.hasBitmapData(id))
 		{
@@ -140,12 +150,11 @@ class Assets
 			}
 		}
 
-		#if !flash
-		if (allowCompressedTextures || haxe.io.Path.extension(id) == "astc")
+		if ((allowCompressedTextures || haxe.io.Path.extension(id) == "astc") && openfl.Lib.current.stage.context3D.isASTCSupported())
 		{
 			final astcTexture:String = haxe.io.Path.withExtension(id, "astc");
 
-			if (LimeAssets.exists(astcTexture, BINARY) && openfl.Lib.current.stage.context3D.isASTCSupported())
+			if (LimeAssets.exists(astcTexture, BINARY))
 			{
 				var bitmapData = BitmapData.fromTexture(openfl.Lib.current.stage.context3D.createASTCTexture(LimeAssets.getBytes(astcTexture)), false);
 
@@ -162,29 +171,49 @@ class Assets
 				return null;
 			}
 		}
+
+		#if (cpp && lime_cffi && !macro && sys)
+		// HTML5 does not like synchronously loads bitmap, and it already caches all of the images initially.
+		// So the methods to get hardware textures with cached bytes will be cpp only.
+		// The reason why this exists so it doesn't have to make gc in under pressure for allocating temporary bytes
+		// just for to make it not readable later.
+		if (allowHardwareTextures)
+		{
+			var bitmapData = BitmapData.fromFile(LimeAssets.getPath(id), true);
+			if (bitmapData == null)
+			{
+				try
+				{
+					bitmapData = BitmapData.fromBytes(LimeAssets.getBytes(id), null, true);
+				}
+				catch (e)
+				{
+					// Causes crash for some reason for casting some weird stuff in lime getBytes AssetLibrary?
+				}
+			}
+
+			if (bitmapData != null)
+			{
+				bitmapData.__asset = true;
+
+				if (useCache && cache.enabled)
+				{
+					cache.setBitmapData(id, bitmapData);
+				}
+
+				return bitmapData;
+			}
+		}
 		#end
 
 		var image = LimeAssets.getImage(id, false);
 
 		if (image != null)
 		{
-			#if flash
-			var bitmapData = image.src;
-			#else
-			var bitmapData:BitmapData = null;
-			#if !macro
-			if (pushToGPU && !funkin.backend.system.Main.forceGPUOnlyBitmapsOff && ClientPrefs.data.cacheOnGPU && vramOnly)
-			{
-				bitmapData = new OptimizedBitmapData(0, 0, true, 0);
-				cast(bitmapData, OptimizedBitmapData).useVRAM = vramOnly;
-				bitmapData.__fromImage(image);
-			}
-			else
-			#end
-			{
-				bitmapData = BitmapData.fromImage(image);
-			}
-			#end
+			var bitmapData = BitmapData.fromImage(image);
+			if (allowHardwareTextures) bitmapData.toHardware();
+
+			bitmapData.__asset = true;
 
 			if (useCache && cache.enabled)
 			{
@@ -244,12 +273,8 @@ class Assets
 
 		if (limeFont != null)
 		{
-			#if flash
-			var font = limeFont.src;
-			#else
 			var font = new Font();
 			font.__fromLimeFont(limeFont);
-			#end
 
 			if (useCache && cache.enabled)
 			{
@@ -320,33 +345,15 @@ class Assets
 		return null;
 	}
 
-	public static function getMusic(id:String, useCache:Bool = true, staticFallback:Bool = true):Sound
+	public static function getMusic(id:String, useCache:Bool = true):Sound
 	{
-		/* #if (lime_vorbis && lime > "7.9.0")
-			var path = getPath(id);
-			// TODO: What if it is a WAV or non-Vorbis file?
-			var vorbisFile = VorbisFile.fromFile(path);
-			var buffer = AudioBuffer.fromVorbisFile(vorbisFile);
-			return Sound.fromAudioBuffer(buffer);
-			#else
-			// TODO: Streaming sound
-			return getSound(id, useCache);
-			#end */
-		if (useCache && staticFallback && cache.enabled && cache.hasSound(id))
-		{
-			var sound = cache.getSound(id);
-			if (isValidSound(sound)) return sound;
-		}
-		#if (lime_vorbis && lime > "7.9.0" && !macro)
-		if (ClientPrefs.data.streamedMusic)
-		{
-			var path = getPath(id);
-			// TODO: What if it is a WAV or non-Vorbis file?
-			var vorbisFile = VorbisFile.fromFile(path);
-			if (vorbisFile != null) return Sound.fromAudioBuffer(AudioBuffer.fromVorbisFile(vorbisFile));
-		}
+		#if (lime_funkin && lime_native)
+		var path = getPath(id);
+		var buffer = AudioBuffer.fromFile(path, true);
+		if (buffer != null) return Sound.fromAudioBuffer(buffer);
 		#end
-		return if (staticFallback) getSound(id, useCache); else null;
+
+		return getSound(id, useCache);
 	}
 
 	/**
@@ -398,11 +405,7 @@ class Assets
 
 		if (buffer != null)
 		{
-			#if flash
-			var sound = buffer.src;
-			#else
 			var sound = Sound.fromAudioBuffer(buffer);
-			#end
 
 			if (useCache && cache.enabled)
 			{
@@ -464,7 +467,6 @@ class Assets
 		if (libraryBindings.exists(className))
 		{
 			var library = libraryBindings.get(className);
-			#if !flash
 			if (instance == null)
 			{
 				Sprite.__constructor = function(instance:Sprite)
@@ -477,10 +479,6 @@ class Assets
 				Sprite.__constructor = null;
 				instance.__bind(library, className);
 			}
-			#else
-			// TODO: Consolidate behavior
-			library.bind(className);
-			#end
 		}
 		else
 		{
@@ -532,20 +530,8 @@ class Assets
 	@:analyzer(ignore) private static function isValidBitmapData(bitmapData:BitmapData):Bool
 	{
 		#if (lime && tools && !display)
-		#if flash
-		try
-		{
-			bitmapData.width;
-			return true;
-		}
-		catch (e:Dynamic)
-		{
-			return false;
-		}
-		#else
 		return (bitmapData != null
 			&& #if !lime_hybrid (bitmapData.image != null || bitmapData.__texture != null) #else bitmapData.__handle != null #end);
-		#end
 		#else
 		return true;
 		#end
@@ -584,12 +570,17 @@ class Assets
 
 		@param	id 		The ID or asset path for the asset
 		@param	useCache		(Optional) Whether to allow use of the asset cache (Default: true)
+		@param  allowHardwareTextures		(Optional) Whether to immediately push to GPU after getting this bitmap (Default: true)
+		@param  allowCompressedTextures		(Optional) Whether to allow compressed textures to be used to get this bitmap (Default: true)
 		@return		Returns a Future<BitmapData>
 
 		@see [Working with bitmap assets](https://books.openfl.org/openfl-developers-guide/working-with-bitmaps/working-with-bitmap-assets.html)
 	**/
-	public static function loadBitmapData(id:String, useCache:Null<Bool> = true, ?allowGPU:Bool = true, ?vramOnly:Bool = false):Future<BitmapData>
+	public static function loadBitmapData(id:String, useCache:Null<Bool> = true, ?allowHardwareTextures:Null<Bool>, ?allowCompressedTextures:Null<Bool>):Future<BitmapData>
 	{
+		if (allowCompressedTextures == null) allowCompressedTextures = Assets.allowCompressedTextures;
+		if (allowHardwareTextures == null) allowHardwareTextures = Assets.allowHardwareTextures;
+
 		if (useCache == null) useCache = true;
 
 		#if (lime && tools && !display)
@@ -606,27 +597,50 @@ class Assets
 			}
 		}
 
+		if ((allowCompressedTextures || haxe.io.Path.extension(id) == "astc") && openfl.Lib.current.stage.context3D.isASTCSupported())
+		{
+			final astcTexture:String = haxe.io.Path.withExtension(id, "astc");
+
+			if (LimeAssets.exists(astcTexture, BINARY))
+			{
+				LimeAssets.loadBytes(astcTexture).onComplete(function(bytes)
+				{
+					if (bytes != null)
+					{
+						var bitmapData = BitmapData.fromTexture(openfl.Lib.current.stage.context3D.createASTCTexture(bytes), false);
+						bitmapData.__asset = true;
+
+						if (useCache && cache.enabled)
+						{
+							cache.setBitmapData(id, bitmapData);
+						}
+
+						promise.complete(bitmapData);
+					}
+					else
+					{
+						promise.error("[Assets] Could not load Image \"" + id + "\"");
+					}
+				}).onError(promise.error).onProgress(promise.progress);
+
+				return promise.future;
+			}
+
+			if (haxe.io.Path.extension(id) == "astc")
+			{
+				promise.error("[Assets] Could not load Image \"" + id + "\"");
+				return promise.future;
+			}
+		}
+
 		LimeAssets.loadImage(id, false).onComplete(function(image)
 		{
 			if (image != null)
 			{
-				#if flash
-				var bitmapData = image.src;
-				#else
-				var bitmapData:BitmapData = null;
-				#if !macro
-				if (allowGPU && !funkin.backend.system.Main.forceGPUOnlyBitmapsOff && ClientPrefs.data.cacheOnGPU && vramOnly)
-				{
-					bitmapData = new OptimizedBitmapData(0, 0, true, 0);
-					cast(bitmapData, OptimizedBitmapData).useVRAM = vramOnly;
-					bitmapData.__fromImage(image);
-				}
-				else
-				#end
-				{
-					bitmapData = BitmapData.fromImage(image);
-				}
-				#end
+				var bitmapData = BitmapData.fromImage(image);
+				if (allowHardwareTextures) bitmapData.toHardware();
+
+				bitmapData.__asset = true;
 
 				if (useCache && cache.enabled)
 				{
@@ -704,12 +718,8 @@ class Assets
 		LimeAssets.loadFont(id)
 			.onComplete(function(limeFont)
 			{
-				#if flash
-				var font = limeFont.src;
-				#else
 				var font = new Font();
 				font.__fromLimeFont(limeFont);
-				#end
 
 				if (useCache && cache.enabled)
 				{
@@ -787,16 +797,23 @@ class Assets
 		#if !html5
 		var promise = new Promise<Sound>();
 
+		if (useCache && cache.enabled && cache.hasSound(id))
+		{
+			var sound = cache.getSound(id);
+
+			if (isValidSound(sound))
+			{
+				promise.complete(sound);
+				return promise.future;
+			}
+		}
+
 		LimeAssets.loadAudioBuffer(id, useCache)
 			.onComplete(function(buffer)
 			{
 				if (buffer != null)
 				{
-					#if flash
-					var sound = buffer.src;
-					#else
 					var sound = Sound.fromAudioBuffer(buffer);
-					#end
 
 					if (useCache && cache.enabled)
 					{
@@ -888,16 +905,23 @@ class Assets
 		#if lime
 		var promise = new Promise<Sound>();
 
+		if (useCache && cache.enabled && cache.hasSound(id))
+		{
+			var sound = cache.getSound(id);
+
+			if (isValidSound(sound))
+			{
+				promise.complete(sound);
+				return promise.future;
+			}
+		}
+
 		LimeAssets.loadAudioBuffer(id, useCache)
 			.onComplete(function(buffer)
 			{
 				if (buffer != null)
 				{
-					#if flash
-					var sound = buffer.src;
-					#else
 					var sound = Sound.fromAudioBuffer(buffer);
-					#end
 
 					if (useCache && cache.enabled)
 					{
@@ -976,13 +1000,6 @@ class Assets
 	{
 		var value = Type.resolveEnum(name);
 
-		#if flash
-		if (value == null)
-		{
-			return cast Type.resolveClass(name);
-		}
-		#end
-
 		return value;
 	}
 
@@ -1009,6 +1026,17 @@ class Assets
 	// Event Handlers
 	@:noCompletion private static function LimeAssets_onChange():Void
 	{
-		dispatchEvent(new Event(Event.CHANGE));
+		#if openfl_pool_events
+		var changeEvent = Event.__pool.get();
+		changeEvent.type = Event.CHANGE;
+		#else
+		var changeEvent = new Event(Event.CHANGE);
+		#end
+
+		dispatchEvent(changeEvent);
+
+		#if openfl_pool_events
+		Event.__pool.release(changeEvent);
+		#end
 	}
 }

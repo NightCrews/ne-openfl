@@ -1,7 +1,6 @@
 package openfl.filters;
 
 import haxe.Timer;
-#if !flash
 import openfl.display.BitmapData;
 import openfl.display.DisplayObjectRenderer;
 import openfl.display.Shader;
@@ -11,6 +10,7 @@ import openfl.geom.Rectangle;
 import lime._internal.graphics.ImageDataUtil; // TODO
 
 #end
+
 /**
 	The BlurFilter class lets you apply a blur visual effect to display
 	objects. A blur effect softens the details of an image. You can produce
@@ -61,15 +61,16 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 	filter is turned off if the resulting image exceeds the maximum
 	dimensions.
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @:access(openfl.geom.Point)
 @:access(openfl.geom.Rectangle)
 @:final class BlurFilter extends BitmapFilter
 {
-	@:noCompletion private static var __blurShader:BlurShader = new BlurShader();
+	@:noCompletion private static var __blurShader:BlurShader;
+	@:noCompletion private static inline function __getShader():BlurShader
+	{
+		if (__blurShader == null) __blurShader = new BlurShader();
+		return __blurShader;
+	}
 
 	/**
 		The amount of horizontal blur. Valid values are from 0 to 255(floating
@@ -115,26 +116,6 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 	@:noCompletion private var __horizontalPasses:Int;
 	@:noCompletion private var __quality:Int;
 	@:noCompletion private var __verticalPasses:Int;
-
-	#if openfljs
-	@:noCompletion private static function __init__()
-	{
-		untyped Object.defineProperties(BlurFilter.prototype, {
-			"blurX": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_blurX (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_blurX (v); }")
-			},
-			"blurY": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_blurY (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_blurY (v); }")
-			},
-			"quality": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_quality (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_quality (v); }")
-			},
-		});
-	}
-	#end
 
 	/**
 		Initializes the filter with the specified parameters. The default values
@@ -194,22 +175,36 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 
 	@:noCompletion private override function __initShader(renderer:DisplayObjectRenderer, pass:Int, sourceBitmapData:BitmapData):Shader
 	{
+		var shader = __getShader();
+
 		#if !macro
 		if (pass < __horizontalPasses)
 		{
 			var scale = Math.pow(0.5, pass >> 1);
-			__blurShader.uRadius.value[0] = blurX * scale;
-			__blurShader.uRadius.value[1] = 0;
+			shader.uRadius.value[0] = blurX * scale;
+			shader.uRadius.value[1] = 0;
 		}
 		else
 		{
 			var scale = Math.pow(0.5, (pass - __horizontalPasses) >> 1);
-			__blurShader.uRadius.value[0] = 0;
-			__blurShader.uRadius.value[1] = blurY * scale;
+			shader.uRadius.value[0] = 0;
+			shader.uRadius.value[1] = blurY * scale;
 		}
 		#end
 
-		return __blurShader;
+		return shader;
+	}
+
+	@:noCompletion inline function __padFor(value:Float):Int
+	{
+		if (value <= 0) return 0;
+		var passes = (__quality > 0 ? __quality : 1);
+		#if lime
+		var reach = value * passes * 3.0;
+		#else
+		var reach = value;
+		#end
+		return Std.int(Math.ceil(reach)) + 2;
 	}
 
 	// Get & Set Methods
@@ -224,8 +219,10 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 		{
 			__blurX = value;
 			__renderDirty = true;
-			__leftExtension = (value > 0 ? Math.ceil(value) : 0);
-			__rightExtension = __leftExtension;
+
+			var p = __padFor(value);
+			__leftExtension = p;
+			__rightExtension = p;
 		}
 		return value;
 	}
@@ -241,8 +238,10 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 		{
 			__blurY = value;
 			__renderDirty = true;
-			__topExtension = (value > 0 ? Math.ceil(value) : 0);
-			__bottomExtension = __topExtension;
+
+			var p = __padFor(value);
+			__topExtension = p;
+			__bottomExtension = p;
 		}
 		return value;
 	}
@@ -262,18 +261,16 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 		__numShaderPasses = __horizontalPasses + __verticalPasses;
 
 		if (value != __quality) __renderDirty = true;
-		return __quality = value;
+		__quality = value;
+		set_blurX(__blurX);
+		set_blurY(__blurY);
+		return __quality;
 	}
 }
 
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 private class BlurShader extends BitmapFilterShader
 {
-	@:glFragmentSource("uniform sampler2D openfl_Texture;
-
+	@:glFragmentSource("#pragma header
 		varying vec2 vBlurCoords[7];
 
 		void main(void) {
@@ -290,11 +287,7 @@ private class BlurShader extends BitmapFilterShader
 			gl_FragColor = sum;
 
 		}")
-	@:glVertexSource("attribute vec4 openfl_Position;
-		attribute vec2 openfl_TextureCoord;
-
-		uniform mat4 openfl_Matrix;
-
+	@:glVertexSource("#pragma header
 		uniform vec2 uRadius;
 		varying vec2 vBlurCoords[7];
 		uniform vec2 uTextureSize;
@@ -331,6 +324,3 @@ private class BlurShader extends BitmapFilterShader
 		super.__update();
 	}
 }
-#else
-typedef BlurFilter = flash.filters.BlurFilter;
-#end

@@ -1,6 +1,5 @@
 package openfl.display;
 
-#if !flash
 import openfl.errors.RangeError;
 import openfl.events.Event;
 import openfl.geom.Rectangle;
@@ -181,7 +180,7 @@ import openfl.geom.Rectangle;
 								  a secondary tap, the InteractiveObject
 								  instance can dispatch a
 								  `mouseOver` event and a
-								  `click` event(among others) as
+								  `click` event (among others) as
 								  well as the `gesturePressAndTap`
 								  event, or all if the current environment
 								  supports it. Choose how you want to handle
@@ -207,10 +206,10 @@ import openfl.geom.Rectangle;
 								  When handling the properties of the event
 								  object, note that the `localX` and
 								  `localY` properties are set to the
-								  primary point of contact(the "push"). The
+								  primary point of contact (the "push"). The
 								  `offsetX` and `offsetY`
 								  properties are the distance to the secondary
-								  point of contact(the "tap").
+								  point of contact (the "tap").
 	@event gestureRotate          Dispatched when the user performs a rotation
 								  gesture at a point of contact with an
 								  InteractiveObject instance (such as touching
@@ -228,7 +227,7 @@ import openfl.geom.Rectangle;
 								  over an InteractiveObject, the
 								  InteractiveObject instance can dispatch a
 								  `mouseOver` event and a
-								  `click` event(among others), in
+								  `click` event (among others), in
 								  addition to the `gestureRotate`
 								  event, or all if the current environment
 								  supports it. Choose how you want to handle
@@ -278,7 +277,7 @@ import openfl.geom.Rectangle;
 								  over an InteractiveObject, and then moves the
 								  fingers together, the InteractiveObject
 								  instance can dispatch a `rollOver`
-								  event and a `rollOut` event(among
+								  event and a `rollOut` event (among
 								  others), in addition to the
 								  `gestureSwipe` event, or all if
 								  the current environment supports it. Choose
@@ -326,7 +325,7 @@ import openfl.geom.Rectangle;
 								  both if the current environment supports it.
 								  Choose how you want to handle the user
 								  interaction. Use the openfl.ui.Multitouch
-								  class to manage touch event handling(enable
+								  class to manage touch event handling (enable
 								  touch gesture event handling, simple touch
 								  point event handling, or disable touch events
 								  so only mouse events are dispatched). If you
@@ -362,7 +361,7 @@ import openfl.geom.Rectangle;
 								  over an InteractiveObject, and then moves the
 								  fingers apart, the InteractiveObject instance
 								  can dispatch a `mouseOver` event
-								  and a `click` event(among
+								  and a `click` event (among
 								  others), in addition to the
 								  `gestureZoom` event, or all if the
 								  current environment supports it. Choose how
@@ -584,7 +583,7 @@ import openfl.geom.Rectangle;
 								  The `nativeDragComplete` event
 								  handler is a convenient place to update the
 								  state of the initiating display object, for
-								  example, by removing an item from a list(on
+								  example, by removing an item from a list (on
 								  a drag action of "move"), or by changing the
 								  visual properties.
 	@event nativeDragDrop         Dispatched by the target InteractiveObject
@@ -816,7 +815,7 @@ import openfl.geom.Rectangle;
 								  both if the current environment supports it.
 								  Choose how you want to handle the user
 								  interaction. Use the openfl.ui.Multitouch
-								  class to manage touch event handling(enable
+								  class to manage touch event handling (enable
 								  touch gesture event handling, simple touch
 								  point event handling, or disable touch events
 								  so only mouse events are dispatched). If you
@@ -883,7 +882,7 @@ import openfl.geom.Rectangle;
 								  both if the current environment supports it.
 								  Choose how you want to handle the user
 								  interaction. Use the openfl.ui.Multitouch
-								  class to manage touch event handling(enable
+								  class to manage touch event handling (enable
 								  touch gesture event handling, simple touch
 								  point event handling, or disable touch events
 								  so only mouse events are dispatched). If you
@@ -1023,7 +1022,7 @@ import openfl.geom.Rectangle;
 								  both if the current environment supports it.
 								  Choose how you want to handle the user
 								  interaction. Use the openfl.ui.Multitouch
-								  class to manage touch event handling(enable
+								  class to manage touch event handling (enable
 								  touch gesture event handling, simple touch
 								  point event handling, or disable touch events
 								  so only mouse events are dispatched). If you
@@ -1046,10 +1045,7 @@ import openfl.geom.Rectangle;
 	@see [Basics of display programming](https://books.openfl.org/openfl-developers-guide/display-programming/basics-of-display-programming.html)
 	@see [Core display classes](https://books.openfl.org/openfl-developers-guide/display-programming/core-display-classes.html)
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
+@:access(openfl.events.Event)
 class InteractiveObject extends DisplayObject
 {
 	// @:noCompletion @:dox(hide) public var accessibilityImplementation:openfl.accessibility.AccessibilityImplementation;
@@ -1195,22 +1191,6 @@ class InteractiveObject extends DisplayObject
 	@:noCompletion private var __tabEnabled:Null<Bool>;
 	@:noCompletion private var __tabIndex:Int;
 
-	#if openfljs
-	@:noCompletion private static function __init__()
-	{
-		untyped Object.defineProperties(InteractiveObject.prototype, {
-			"tabEnabled": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_tabEnabled (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_tabEnabled (v); }")
-			},
-			"tabIndex": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_tabIndex (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_tabIndex (v); }")
-			},
-		});
-	}
-	#end
-
 	/**
 		Calling the `new InteractiveObject()` constructor throws an
 		`ArgumentError` exception. You can, however, call constructors
@@ -1304,7 +1284,19 @@ class InteractiveObject extends DisplayObject
 		{
 			__tabEnabled = value;
 
-			dispatchEvent(new Event(Event.TAB_ENABLED_CHANGE, true, false));
+			#if openfl_pool_events
+			var tabEnabledChangeEvent = Event.__pool.get();
+			tabEnabledChangeEvent.type = Event.TAB_ENABLED_CHANGE;
+			tabEnabledChangeEvent.bubbles = true;
+			#else
+			var tabEnabledChangeEvent = new Event(Event.TAB_ENABLED_CHANGE, true);
+			#end
+
+			dispatchEvent(tabEnabledChangeEvent);
+
+			#if openfl_pool_events
+			Event.__pool.release(tabEnabledChangeEvent);
+			#end
 		}
 
 		return __tabEnabled;
@@ -1323,12 +1315,21 @@ class InteractiveObject extends DisplayObject
 
 			__tabIndex = value;
 
-			dispatchEvent(new Event(Event.TAB_INDEX_CHANGE, true, false));
+			#if openfl_pool_events
+			var tabIndexChangeEvent = Event.__pool.get();
+			tabIndexChangeEvent.type = Event.TAB_INDEX_CHANGE;
+			tabIndexChangeEvent.bubbles = true;
+			#else
+			var tabIndexChangeEvent = new Event(Event.TAB_INDEX_CHANGE, true);
+			#end
+
+			dispatchEvent(tabIndexChangeEvent);
+
+			#if openfl_pool_events
+			Event.__pool.release(tabIndexChangeEvent);
+			#end
 		}
 
 		return __tabIndex;
 	}
 }
-#else
-typedef InteractiveObject = flash.display.InteractiveObject;
-#end

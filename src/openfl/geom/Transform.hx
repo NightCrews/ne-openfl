@@ -1,6 +1,5 @@
 package openfl.geom;
 
-#if !flash
 import openfl.display.DisplayObject;
 
 /**
@@ -57,10 +56,6 @@ import openfl.display.DisplayObject;
 	projection center changes. For more control over the perspective
 	transformation, create a perspective projection Matrix3D object.
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @:access(openfl.display.DisplayObject)
 @:access(openfl.geom.ColorTransform)
 class Transform
@@ -104,7 +99,7 @@ class Transform
 		If the `matrix` property is set to a value (not
 		`null`), the `matrix3D` property is
 		`null`. And if the `matrix3D` property is set to a
-		value(not `null`), the `matrix` property is
+		value (not `null`), the `matrix` property is
 		`null`.
 
 		@throws TypeError The matrix is null when being set
@@ -119,10 +114,10 @@ class Transform
 		determines the display object's position and orientation. A Matrix3D
 		object can also perform perspective projection.
 
-		If the `matrix` property is set to a value(not
+		If the `matrix` property is set to a value (not
 		`null`), the `matrix3D` property is
 		`null`. And if the `matrix3D` property is set to a
-		value(not `null`), the `matrix` property is
+		value (not `null`), the `matrix` property is
 		`null`.
 	**/
 	public var matrix3D(get, set):Matrix3D;
@@ -139,30 +134,6 @@ class Transform
 	@:noCompletion private var __displayObject:DisplayObject;
 	@:noCompletion private var __hasMatrix:Bool;
 	@:noCompletion private var __hasMatrix3D:Bool;
-
-	#if openfljs
-	@:noCompletion private static function __init__()
-	{
-		untyped Object.defineProperties(Transform.prototype, {
-			"colorTransform": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_colorTransform (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_colorTransform (v); }")
-			},
-			"concatenatedMatrix": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_concatenatedMatrix (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_concatenatedMatrix (v); }")
-			},
-			"matrix": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_matrix (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_matrix (v); }")
-			},
-			"matrix3D": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_matrix3D (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_matrix3D (v); }")
-			},
-		});
-	}
-	#end
 
 	public function new(displayObject:DisplayObject)
 	{
@@ -265,7 +236,22 @@ class Transform
 		{
 			var matrix = __displayObject.__transform;
 			return new Matrix3D(new Vector<Float>([
-				matrix.a, matrix.b, 0.0, 0.0, matrix.c, matrix.d, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, matrix.tx, matrix.ty, 0.0, 1.0
+				matrix.a,
+				matrix.b,
+				0.0,
+				0.0,
+				matrix.c,
+				matrix.d,
+				0.0,
+				0.0,
+				0.0,
+				0.0,
+				1.0,
+				0.0,
+				matrix.tx,
+				matrix.ty,
+				0.0,
+				1.0
 			]));
 		}
 
@@ -343,6 +329,3 @@ class Transform
 		}
 	}
 }
-#else
-typedef Transform = flash.geom.Transform;
-#end

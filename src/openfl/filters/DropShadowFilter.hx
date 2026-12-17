@@ -1,6 +1,5 @@
 package openfl.filters;
 
-#if !flash
 import openfl.display.BitmapData;
 import openfl.display.DisplayObjectRenderer;
 import openfl.display.Shader;
@@ -11,6 +10,7 @@ import openfl.geom.Rectangle;
 import lime._internal.graphics.ImageDataUtil; // TODO
 
 #end
+
 /**
 	The DropShadowFilter class lets you add a drop shadow to display objects.
 	The shadow algorithm is based on the same box filter that the blur filter
@@ -23,9 +23,8 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 	The use of filters depends on the object to which you apply the
 	filter:
 
-
 	* To apply filters to display objects use the `filters`
-	property(inherited from DisplayObject). Setting the `filters`
+	property (inherited from DisplayObject). Setting the `filters`
 	property of an object does not modify the object, and you can remove the
 	filter by clearing the `filters` property.
 	* To apply filters to BitmapData objects, use the
@@ -34,14 +33,13 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 	BitmapData object and the filter object and generates a filtered image as a
 	result.
 
-
 	If you apply a filter to a display object, the value of the
 	`cacheAsBitmap` property of the display object is set to
 	`true`. If you clear all filters, the original value of
 	`cacheAsBitmap` is restored.
 
 	This filter supports Stage scaling. However, it does not support general
-	scaling, rotation, and skewing. If the object itself is scaled(if
+	scaling, rotation, and skewing. If the object itself is scaled (if
 	`scaleX` and `scaleY` are set to a value other than
 	1.0), the filter is not scaled. It is scaled only when the user zooms in on
 	the Stage.
@@ -55,18 +53,22 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 	example, you zoom in on a large movie clip with a filter applied, the
 	filter is turned off if the resulting image exceeds the maximum
 	dimensions.
+
+	@see `openfl.display.DisplayObject.filters`
+	@see `openfl.display.BitmapData.applyFilter`
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @:access(openfl.filters.GlowFilter)
 @:access(openfl.geom.ColorTransform)
 @:access(openfl.geom.Point)
 @:access(openfl.geom.Rectangle)
 @:final class DropShadowFilter extends BitmapFilter
 {
-	@:noCompletion private static var __hideShader = new HideShader();
+	@:noCompletion private static var __hideShader:HideShader;
+	@:noCompletion private static inline function __getHideShader():HideShader
+	{
+		if (__hideShader == null) __hideShader = new HideShader();
+		return __hideShader;
+	}
 
 	/**
 		The alpha transparency value for the shadow color. Valid values are 0.0 to
@@ -76,19 +78,19 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 	public var alpha(get, set):Float;
 
 	/**
-		The angle of the shadow. Valid values are 0 to 360 degrees(floating
+		The angle of the shadow. Valid values are 0 to 360 degrees (floating
 		point). The default value is 45.
 	**/
 	public var angle(get, set):Float;
 
 	/**
-		The amount of horizontal blur. Valid values are 0 to 255.0(floating
+		The amount of horizontal blur. Valid values are 0 to 255.0 (floating
 		point). The default value is 4.0.
 	**/
 	public var blurX(get, set):Float;
 
 	/**
-		The amount of vertical blur. Valid values are 0 to 255.0(floating point).
+		The amount of vertical blur. Valid values are 0 to 255.0 (floating point).
 		The default value is 4.0.
 	**/
 	public var blurY(get, set):Float;
@@ -165,58 +167,6 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 	@:noCompletion private var __quality:Int;
 	@:noCompletion private var __strength:Float;
 	@:noCompletion private var __verticalPasses:Int;
-
-	#if openfljs
-	@:noCompletion private static function __init__()
-	{
-		untyped Object.defineProperties(DropShadowFilter.prototype, {
-			"alpha": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_alpha (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_alpha (v); }")
-			},
-			"angle": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_angle (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_angle (v); }")
-			},
-			"blurX": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_blurX (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_blurX (v); }")
-			},
-			"blurY": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_blurY (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_blurY (v); }")
-			},
-			"color": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_color (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_color (v); }")
-			},
-			"distance": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_distance (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_distance (v); }")
-			},
-			"hideObject": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_hideObject (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_hideObject (v); }")
-			},
-			"inner": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_inner (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_inner (v); }")
-			},
-			"knockout": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_knockout (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_knockout (v); }")
-			},
-			"quality": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_quality (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_quality (v); }")
-			},
-			"strength": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_strength (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_strength (v); }")
-			},
-		});
-	}
-	#end
 
 	/**
 		Creates a new DropShadowFilter instance with the specified parameters.
@@ -315,7 +265,7 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 		// Drop shadow is glow with an offset
 		if (__inner && pass == 0)
 		{
-			return GlowFilter.__invertAlphaShader;
+			return GlowFilter.__getInvertAlphaShader();
 		}
 
 		var blurPass = pass - (__inner ? 1 : 0);
@@ -323,7 +273,7 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 
 		if (blurPass < numBlurPasses)
 		{
-			var shader = GlowFilter.__blurAlphaShader;
+			var shader = GlowFilter.__getBlurAlphaShader();
 			if (blurPass < __horizontalPasses)
 			{
 				var scale = Math.pow(0.5, blurPass >> 1) * 0.5;
@@ -347,13 +297,13 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 		{
 			if (__knockout || __hideObject)
 			{
-				var shader = GlowFilter.__innerCombineKnockoutShader;
+				var shader = GlowFilter.__getInnerCombineKnockoutShader();
 				shader.sourceBitmap.input = sourceBitmapData;
 				shader.offset.value[0] = __offsetX;
 				shader.offset.value[1] = __offsetY;
 				return shader;
 			}
-			var shader = GlowFilter.__innerCombineShader;
+			var shader = GlowFilter.__getInnerCombineShader();
 			shader.sourceBitmap.input = sourceBitmapData;
 			shader.offset.value[0] = __offsetX;
 			shader.offset.value[1] = __offsetY;
@@ -363,7 +313,7 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 		{
 			if (__knockout)
 			{
-				var shader = GlowFilter.__combineKnockoutShader;
+				var shader = GlowFilter.__getCombineKnockoutShader();
 				shader.sourceBitmap.input = sourceBitmapData;
 				shader.offset.value[0] = __offsetX;
 				shader.offset.value[1] = __offsetY;
@@ -371,13 +321,13 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 			}
 			else if (__hideObject)
 			{
-				var shader = __hideShader;
+				var shader = __getHideShader();
 				shader.sourceBitmap.input = sourceBitmapData;
 				shader.offset.value[0] = __offsetX;
 				shader.offset.value[1] = __offsetY;
 				return shader;
 			}
-			var shader = GlowFilter.__combineShader;
+			var shader = GlowFilter.__getCombineShader();
 			shader.sourceBitmap.input = sourceBitmapData;
 			shader.offset.value[0] = __offsetX;
 			shader.offset.value[1] = __offsetY;
@@ -552,14 +502,9 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 	}
 }
 
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 private class HideShader extends BitmapFilterShader
 {
-	@:glFragmentSource("
-		uniform sampler2D openfl_Texture;
+	@:glFragmentSource("#pragma header
 		uniform sampler2D sourceBitmap;
 		varying vec4 textureCoords;
 
@@ -567,10 +512,7 @@ private class HideShader extends BitmapFilterShader
 			gl_FragColor = texture2D(openfl_Texture, textureCoords.zw);
 		}
 	")
-	@:glVertexSource("attribute vec4 openfl_Position;
-		attribute vec2 openfl_TextureCoord;
-		uniform mat4 openfl_Matrix;
-		uniform vec2 openfl_TextureSize;
+	@:glVertexSource("#pragma header
 		uniform vec2 offset;
 		varying vec4 textureCoords;
 
@@ -587,6 +529,3 @@ private class HideShader extends BitmapFilterShader
 		#end
 	}
 }
-#else
-typedef DropShadowFilter = flash.filters.DropShadowFilter;
-#end

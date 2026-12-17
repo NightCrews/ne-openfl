@@ -1,10 +1,23 @@
 package openfl.media;
 
-#if !flash
 import openfl.events.Event;
 import openfl.events.EventDispatcher;
 #if lime
 import lime.media.AudioSource;
+#end
+#if (js && html5)
+import openfl.events.SampleDataEvent;
+import js.html.audio.AudioProcessingEvent;
+import js.html.audio.ScriptProcessorNode;
+#end
+#if lime_openal
+import openfl.events.SampleDataEvent;
+import openfl.utils.ByteArray;
+import lime.media.openal.AL;
+import lime.media.openal.ALBuffer;
+import lime.media.openal.ALSource;
+import lime.utils.ArrayBufferView;
+import lime.utils.Int16Array;
 #end
 
 /**
@@ -16,19 +29,21 @@ import lime.media.AudioSource;
 	object to the channel.
 
 	@event soundComplete Dispatched when a sound has finished playing.
+
+	@see [Playing sounds](https://books.openfl.org/openfl-developers-guide/working-with-sound/playing-sounds.html)
+	@see `openfl.media.Sound`
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
+@:access(openfl.events.Event)
+@:access(openfl.events.SampleDataEvent)
+@:access(openfl.media.Sound)
 @:access(openfl.media.SoundMixer)
 @:final @:keep class SoundChannel extends EventDispatcher
 {
 	/**
-		The current amplitude(volume) of the left channel, from 0(silent) to 1
+		The current amplitude (volume) of the left channel, from 0 (silent) to 1
 		(full amplitude).
 	**/
-	public var leftPeak(default, null):Float;
+	public var leftPeak(get, never):Float;
 
 	/**
 		When the sound is playing, the `position` property indicates in
@@ -46,10 +61,10 @@ import lime.media.AudioSource;
 	public var position(get, set):Float;
 
 	/**
-		The current amplitude(volume) of the right channel, from 0(silent) to 1
+		The current amplitude (volume) of the right channel, from 0 (silent) to 1
 		(full amplitude).
 	**/
-	public var rightPeak(default, null):Float;
+	public var rightPeak(get, never):Float;
 
 	/**
 		The SoundTransform object assigned to the sound channel. A SoundTransform
@@ -58,37 +73,45 @@ import lime.media.AudioSource;
 	**/
 	public var soundTransform(get, set):SoundTransform;
 
-	public var pitch(get, set):Float;
-
+	@:noCompletion private var __sound:Sound;
 	@:noCompletion private var __isValid:Bool;
 	@:noCompletion private var __soundTransform:SoundTransform;
+	#if lime_funkin
+	@:noCompletion private var __lastPeakPosition:Float;
+	@:noCompletion private var __leftPeak:Float;
+	@:noCompletion private var __rightPeak:Float;
+	#end
 	#if lime
-	@:noCompletion private var __source:AudioSource;
-	@:noCompletion private var __audioSource(get, set):AudioSource;
+	@:noCompletion private var __audioSource:AudioSource;
+	@:noCompletion private var __source(get, set):AudioSource;
+	function get___source():AudioSource return __audioSource;
+	function set___source(v:AudioSource):AudioSource return __audioSource = v;
 	#end
 
-	#if openfljs
-	@:noCompletion private static function __init__()
-	{
-		untyped Object.defineProperties(SoundChannel.prototype, {
-			"position": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_position (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_position (v); }")
-			},
-			"soundTransform": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_soundTransform (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_soundTransform (v); }")
-			},
-		});
-	}
+	#if (js && html5)
+	private var __sampleDataEvent:SampleDataEvent;
+	private var __processor:ScriptProcessorNode;
+	private var __firstRun:Bool = true;
 	#end
 
-	@:noCompletion private function new(source:#if lime AudioSource #else Dynamic #end = null, soundTransform:SoundTransform = null):Void
+	#if lime_openal
+	private var __sampleDataEvent:SampleDataEvent;
+	private var __alSource:ALSource;
+	private var __outputBuffer:ByteArray;
+	private var __bufferView:ArrayBufferView;
+	private var __alBuffers:Array<ALBuffer>;
+	private var __numberOfBuffers:Int = 3;
+	private var __emptyBuffers:Array<ALBuffer>;
+	#end
+
+	@:noCompletion private function new(sound:Sound, audioSource:#if lime AudioSource #else Dynamic #end = null, soundTransform:SoundTransform = null):Void
 	{
 		super(this);
 
-		leftPeak = 1;
-		rightPeak = 1;
+		__sound = sound;
+		#if lime_funkin
+		__lastPeakPosition = -100;
+		#end
 
 		if (soundTransform != null)
 		{
@@ -99,22 +122,15 @@ import lime.media.AudioSource;
 			__soundTransform = new SoundTransform();
 		}
 
-		#if lime
-		if (source != null)
-		{
-			__source = source;
-			__source.onComplete.add(source_onComplete);
-			__isValid = true;
-
-			__source.play();
-		}
-		#end
+		__initAudioSource(audioSource);
 
 		SoundMixer.__registerSoundChannel(this);
 	}
 
 	/**
 		Stops the sound playing in the channel.
+
+		@see [Playing sounds](https://books.openfl.org/openfl-developers-guide/working-with-sound/playing-sounds.html)
 	**/
 	public function stop():Void
 	{
@@ -122,8 +138,30 @@ import lime.media.AudioSource;
 
 		if (!__isValid) return;
 
+		#if (js && html5)
+		if (__processor != null)
+		{
+			__processor.disconnect();
+			__processor.onaudioprocess = null;
+			__processor = null;
+		}
+		#end
+
+		#if lime_openal
+		if (__alSource != null)
+		{
+			lime.app.Application.current.onUpdate.remove(watchBuffers);
+			var alAudioContext = __sound.__alAudioContext;
+			alAudioContext.sourceStop(__alSource);
+			alAudioContext.deleteSource(__alSource);
+			alAudioContext.deleteBuffers(__alBuffers);
+			__emptyBuffers = null;
+			__alSource = null;
+		}
+		#end
+
 		#if lime
-		__source.stop();
+		__audioSource.stop();
 		#end
 		__dispose();
 	}
@@ -133,11 +171,117 @@ import lime.media.AudioSource;
 		if (!__isValid) return;
 
 		#if lime
-		__source.onComplete.remove(source_onComplete);
-		__source.dispose();
-		__source = null;
+		__audioSource.onComplete.remove(audioSource_onComplete);
+		__audioSource.dispose();
+		__audioSource = null;
 		#end
 		__isValid = false;
+	}
+
+	@:noCompletion private function __startSampleData():Void
+	{
+		#if (js && html5)
+		var webAudioContext = __sound.__webAudioContext;
+		if (webAudioContext != null)
+		{
+			__sampleDataEvent = new SampleDataEvent(SampleDataEvent.SAMPLE_DATA);
+			__sound.dispatchEvent(__sampleDataEvent);
+			var bufferSize = __sampleDataEvent.getBufferSize();
+			if (bufferSize == 0)
+			{
+				// ensure that listeners can be added to the SoundChannel
+				// before dispatching this event
+				openfl.Lib.setTimeout(function():Void
+				{
+					stop();
+
+					#if openfl_pool_events
+					var soundCompleteEvent = Event.__pool.get();
+					soundCompleteEvent.type = Event.SOUND_COMPLETE;
+					#else
+					var soundCompleteEvent = new Event(Event.SOUND_COMPLETE);
+					#end
+
+					dispatchEvent(soundCompleteEvent);
+
+					#if openfl_pool_events
+					Event.__pool.release(soundCompleteEvent);
+					#end
+				}, 1);
+			}
+			else
+			{
+				__processor = webAudioContext.createScriptProcessor(bufferSize, 0, 2);
+				__processor.connect(webAudioContext.destination);
+				__processor.onaudioprocess = onSample;
+				webAudioContext.resume();
+			}
+		}
+		#end
+		#if lime_openal
+		var alAudioContext = __sound.__alAudioContext;
+		if (alAudioContext != null)
+		{
+			__sampleDataEvent = new SampleDataEvent(SampleDataEvent.SAMPLE_DATA);
+			__sound.dispatchEvent(__sampleDataEvent);
+			var bufferSize = __sampleDataEvent.getBufferSize();
+			if (bufferSize == 0)
+			{
+				// ensure that listeners can be added to the SoundChannel
+				// before dispatching this event
+				openfl.Lib.setTimeout(function():Void
+				{
+					stop();
+
+					#if openfl_pool_events
+					var soundCompleteEvent = Event.__pool.get();
+					soundCompleteEvent.type = Event.SOUND_COMPLETE;
+					#else
+					var soundCompleteEvent = new Event(Event.SOUND_COMPLETE);
+					#end
+
+					dispatchEvent(soundCompleteEvent);
+
+					#if openfl_pool_events
+					Event.__pool.release(soundCompleteEvent);
+					#end
+				}, 1);
+			}
+			else
+			{
+				bufferSize = 0;
+				__alSource = alAudioContext.createSource();
+				alAudioContext.sourcef(__alSource, AL.GAIN, 1);
+				alAudioContext.source3f(__alSource, AL.POSITION, 0, 0, 0);
+				alAudioContext.sourcef(__alSource, AL.PITCH, 1.0);
+
+				__alBuffers = alAudioContext.genBuffers(__numberOfBuffers);
+				__outputBuffer = new ByteArray();
+				__bufferView = new lime.utils.Int16Array(__outputBuffer);
+
+				for (a in 0...__numberOfBuffers)
+				{
+					if (bufferSize == 0)
+					{
+						bufferSize = __sampleDataEvent.getBufferSize();
+						__sampleDataEvent.getSamples(__outputBuffer);
+						alAudioContext.bufferData(__alBuffers[a], AL.FORMAT_STEREO16, __bufferView, bufferSize * 4, 44100);
+					}
+					else
+					{
+						__sound.dispatchEvent(__sampleDataEvent);
+						__sampleDataEvent.getSamples(__outputBuffer);
+						alAudioContext.bufferData(__alBuffers[a], AL.FORMAT_STEREO16, __bufferView, bufferSize * 4, 44100);
+					}
+				}
+
+				alAudioContext.sourceQueueBuffers(__alSource, __numberOfBuffers, __alBuffers);
+
+				alAudioContext.sourcePlay(__alSource);
+				lime.app.Application.current.onUpdate.add(watchBuffers);
+			}
+		}
+		#end
 	}
 
 	@:noCompletion private function __updateTransform():Void
@@ -145,13 +289,54 @@ import lime.media.AudioSource;
 		this.soundTransform = soundTransform;
 	}
 
+	@:noCompletion private function __initAudioSource(audioSource:#if lime AudioSource #else Dynamic #end):Void
+	{
+		#if lime
+		__audioSource = audioSource;
+		if (__audioSource == null)
+		{
+			return;
+		}
+
+		__audioSource.onComplete.add(audioSource_onComplete);
+		__isValid = true;
+
+		__audioSource.play();
+		#end
+	}
+
+	#if lime_funkin
+	@:noCompletion private function __updatePeaks():Void
+	{
+		var position = __audioSource.currentTime;
+		if (Math.abs(__lastPeakPosition - position) < 8) return;
+		__lastPeakPosition = position;
+
+		var peaks = __audioSource.peaks;
+		__leftPeak = peaks[0];
+		__rightPeak = peaks[1];
+	}
+	#end
+
 	// Get & Set Methods
+	@:noCompletion private function get_leftPeak():Float
+	{
+		if (!__isValid) return 0;
+
+		#if lime_funkin
+		__updatePeaks();
+		return __leftPeak;
+		#else
+		return 0;
+		#end
+	}
+
 	@:noCompletion private function get_position():Float
 	{
 		if (!__isValid) return 0;
 
 		#if lime
-		return __source.currentTime + __source.offset;
+		return __audioSource.currentTime + __audioSource.offset;
 		#else
 		return 0;
 		#end
@@ -162,30 +347,21 @@ import lime.media.AudioSource;
 		if (!__isValid) return 0;
 
 		#if lime
-		__source.currentTime = Std.int(value) - __source.offset;
+		__audioSource.currentTime = Std.int(value) - __audioSource.offset;
 		#end
 		return value;
 	}
 
-	@:noCompletion private function get_pitch():Float
+	@:noCompletion private function get_rightPeak():Float
 	{
-		if (!__isValid) return 1;
+		if (!__isValid) return 0;
 
-		#if lime
-		return __source.pitch;
+		#if lime_funkin
+		__updatePeaks();
+		return __rightPeak;
 		#else
-		return 1;
+		return 0;
 		#end
-	}
-
-	@:noCompletion private function set_pitch(value:Float):Float
-	{
-		if (!__isValid) return 1;
-
-		#if lime
-		__source.pitch = value;
-		#end
-		return value;
 	}
 
 	@:noCompletion private function get_soundTransform():SoundTransform
@@ -203,19 +379,24 @@ import lime.media.AudioSource;
 			var pan = SoundMixer.__soundTransform.pan + __soundTransform.pan;
 
 			if (pan < -1) pan = -1;
-			else if (pan > 1) pan = 1;
+			if (pan > 1) pan = 1;
 
 			var volume = SoundMixer.__soundTransform.volume * __soundTransform.volume;
 
 			if (__isValid)
 			{
-				#if lime
-				__source.gain = volume;
+				#if lime_funkin
+				__audioSource.gain = volume;
+				__audioSource.pan = pan;
 
-				var position = __source.position;
+				return value;
+				#else
+				__audioSource.gain = volume;
+
+				var position = __audioSource.position;
 				position.x = pan;
 				position.z = -1 * Math.sqrt(1 - Math.pow(pan, 2));
-				__source.position = position;
+				__audioSource.position = position;
 
 				return value;
 				#end
@@ -226,24 +407,116 @@ import lime.media.AudioSource;
 	}
 
 	// Event Handlers
-	@:noCompletion private function source_onComplete():Void
+	@:noCompletion private function audioSource_onComplete():Void
 	{
 		SoundMixer.__unregisterSoundChannel(this);
 
 		__dispose();
-		dispatchEvent(new Event(Event.SOUND_COMPLETE));
+
+		#if openfl_pool_events
+		var soundCompleteEvent = Event.__pool.get();
+		soundCompleteEvent.type = Event.SOUND_COMPLETE;
+		#else
+		var soundCompleteEvent = new Event(Event.SOUND_COMPLETE);
+		#end
+
+		dispatchEvent(soundCompleteEvent);
+
+		#if openfl_pool_events
+		Event.__pool.release(soundCompleteEvent);
+		#end
 	}
 
-	function set___audioSource(value:AudioSource):AudioSource
+	#if (js && html5)
+	private function onSample(event:AudioProcessingEvent):Void
 	{
-		return __source = value;
-	}
+		var hasSampleData = false;
+		if (__firstRun)
+		{
+			hasSampleData = true;
+			__firstRun = false;
+		}
+		else
+		{
+			__sampleDataEvent.data.length = 0;
+			__sound.dispatchEvent(__sampleDataEvent);
+			hasSampleData = __sampleDataEvent.data.length > 0;
+		}
+		if (hasSampleData)
+		{
+			__sampleDataEvent.getSamples(event);
+		}
+		else
+		{
+			stop();
 
-	function get___audioSource():AudioSource
-	{
-		return __source;
+			#if openfl_pool_events
+			var soundCompleteEvent = Event.__pool.get();
+			soundCompleteEvent.type = Event.SOUND_COMPLETE;
+			#else
+			var soundCompleteEvent = new Event(Event.SOUND_COMPLETE);
+			#end
+
+			dispatchEvent(soundCompleteEvent);
+
+			#if openfl_pool_events
+			Event.__pool.release(soundCompleteEvent);
+			#end
+		}
 	}
+	#end
+
+	#if lime_openal
+	private function watchBuffers(_):Void
+	{
+		var alAudioContext = __sound.__alAudioContext;
+		var hasSampleData = true;
+
+		if (alAudioContext != null)
+		{
+			var bufferState = alAudioContext.getSourcei(__alSource, AL.BUFFERS_PROCESSED);
+			if (bufferState > 0)
+			{
+				__emptyBuffers = alAudioContext.sourceUnqueueBuffers(__alSource, bufferState);
+				for (a in 0...__emptyBuffers.length)
+				{
+					__sampleDataEvent.data.length = 0;
+					__sound.dispatchEvent(__sampleDataEvent);
+					if (__sampleDataEvent.data.length == 0)
+					{
+						hasSampleData = false;
+					}
+					else
+					{
+						__sampleDataEvent.getSamples(__outputBuffer);
+						alAudioContext.bufferData(__emptyBuffers[a], AL.FORMAT_STEREO16, __bufferView, __sampleDataEvent.getBufferSize() * 4, 44100);
+						alAudioContext.sourceQueueBuffer(__alSource, __emptyBuffers[a]);
+					}
+				}
+
+				if (hasSampleData && alAudioContext.getSourcei(__alSource, AL.SOURCE_STATE) != AL.PLAYING)
+				{
+					alAudioContext.sourcePlay(__alSource);
+				}
+			}
+		}
+		if (!hasSampleData)
+		{
+			stop();
+
+			#if openfl_pool_events
+			var soundCompleteEvent = Event.__pool.get();
+			soundCompleteEvent.type = Event.SOUND_COMPLETE;
+			#else
+			var soundCompleteEvent = new Event(Event.SOUND_COMPLETE);
+			#end
+
+			dispatchEvent(soundCompleteEvent);
+
+			#if openfl_pool_events
+			Event.__pool.release(soundCompleteEvent);
+			#end
+		}
+	}
+	#end
 }
-#else
-typedef SoundChannel = flash.media.SoundChannel;
-#end

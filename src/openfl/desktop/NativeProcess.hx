@@ -1,6 +1,6 @@
 package openfl.desktop;
 
-#if (haxe4 && !flash && sys && (!flash_doc_gen || air_doc_gen))
+#if sys
 import haxe.Json;
 import haxe.Serializer;
 import haxe.io.Bytes;
@@ -48,10 +48,6 @@ import sys.thread.Thread;
 	communication is supported.
 **/
 @:access(openfl.utils.ByteArrayData)
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 class NativeProcess extends EventDispatcher
 {
 	/**
@@ -289,7 +285,24 @@ class NativeProcess extends EventDispatcher
 			standardOutputMutex.acquire();
 			if (pendingStdoutBytes > 0)
 			{
-				dispatchEvent(new ProgressEvent(ProgressEvent.STANDARD_OUTPUT_DATA, false, false, pendingStdoutBytes));
+				@:privateAccess
+				{
+					#if openfl_pool_events
+					var stdOutDataEvent = ProgressEvent.__pool.get();
+					stdOutDataEvent.type = ProgressEvent.STANDARD_OUTPUT_DATA;
+					stdOutDataEvent.bytesLoaded = pendingStdoutBytes;
+					stdOutDataEvent.bytesTotal = 0;
+					#else
+					var stdOutDataEvent = new ProgressEvent(ProgressEvent.STANDARD_OUTPUT_DATA, false, false, pendingStdoutBytes, 0);
+					#end
+
+					dispatchEvent(stdOutDataEvent);
+
+					#if openfl_pool_events
+					ProgressEvent.__pool.release(stdOutDataEvent);
+					#end
+				}
+
 				pendingStdoutBytes = 0;
 			}
 			standardOutputMutex.release();
@@ -297,7 +310,24 @@ class NativeProcess extends EventDispatcher
 			standardErrorMutex.acquire();
 			if (pendingStderrBytes > 0)
 			{
-				dispatchEvent(new ProgressEvent(ProgressEvent.STANDARD_ERROR_DATA, false, false, pendingStderrBytes));
+				@:privateAccess
+				{
+					#if openfl_pool_events
+					var stdErrDataEvent = ProgressEvent.__pool.get();
+					stdErrDataEvent.type = ProgressEvent.STANDARD_ERROR_DATA;
+					stdErrDataEvent.bytesLoaded = pendingStderrBytes;
+					stdErrDataEvent.bytesTotal = 0;
+					#else
+					var stdErrDataEvent = new ProgressEvent(ProgressEvent.STANDARD_ERROR_DATA, false, false, pendingStderrBytes, 0);
+					#end
+
+					dispatchEvent(stdErrDataEvent);
+
+					#if openfl_pool_events
+					ProgressEvent.__pool.release(stdErrDataEvent);
+					#end
+				}
+
 				pendingStderrBytes = 0;
 			}
 			standardErrorMutex.release();
@@ -424,9 +454,6 @@ class NativeProcess extends EventDispatcher
 				standardOutputMutex.acquire();
 				stdoutDone = true;
 				standardOutputMutex.release();
-				#if hl
-				createStderrThread();
-				#end
 			});
 		}
 		function createExitThread():Void
@@ -471,12 +498,7 @@ class NativeProcess extends EventDispatcher
 			});
 		}
 		createStdoutThread();
-		#if !hl
-		// for some reason, reading both stdout and stderr on HashLink causes
-		// a freeze. as a workaround, we'll wait until stdout throws EOF before
-		// we try to read stderr.
 		createStderrThread();
-		#end
 		createExitThread();
 	}
 }
@@ -861,8 +883,4 @@ private class OutboundPipe implements IDataOutput
 		}
 	}
 }
-#elseif flash
-#if air
-typedef NativeProcess = flash.desktop.NativeProcess;
-#end
 #end

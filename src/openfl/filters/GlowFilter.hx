@@ -1,6 +1,5 @@
 package openfl.filters;
 
-#if !flash
 import openfl.display.BitmapData;
 import openfl.display.DisplayObjectRenderer;
 import openfl.display.Shader;
@@ -11,22 +10,22 @@ import openfl.geom.Rectangle;
 import lime._internal.graphics.ImageDataUtil; // TODO
 
 #end
+
 /**
 	The GlowFilter class lets you apply a glow effect to display objects. You
 	have several options for the style of the glow, including inner or outer
 	glow and knockout mode. The glow filter is similar to the drop shadow
 	filter with the `distance` and `angle` properties of
 	the drop shadow filter set to 0. You can apply the filter to any display
-	object(that is, objects that inherit from the DisplayObject class), such
+	object (that is, objects that inherit from the DisplayObject class), such
 	as MovieClip, SimpleButton, TextField, and Video objects, as well as to
 	BitmapData objects.
 
 	The use of filters depends on the object to which you apply the
 	filter:
 
-
 	* To apply filters to display objects, use the `filters`
-	property(inherited from DisplayObject). Setting the `filters`
+	property (inherited from DisplayObject). Setting the `filters`
 	property of an object does not modify the object, and you can remove the
 	filter by clearing the `filters` property.
 	* To apply filters to BitmapData objects, use the
@@ -35,14 +34,13 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 	BitmapData object and the filter object and generates a filtered image as a
 	result.
 
-
 	If you apply a filter to a display object, the
 	`cacheAsBitmap` property of the display object is set to
 	`true`. If you clear all filters, the original value of
 	`cacheAsBitmap` is restored.
 
 	This filter supports Stage scaling. However, it does not support general
-	scaling, rotation, and skewing. If the object itself is scaled(if
+	scaling, rotation, and skewing. If the object itself is scaled (if
 	`scaleX` and `scaleY` are set to a value other than
 	1.0), the filter is not scaled. It is scaled only when the user zooms in on
 	the Stage.
@@ -56,22 +54,57 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 	example, if you zoom in on a large movie clip with a filter applied, the
 	filter is turned off if the resulting image exceeds the maximum
 	dimensions.
+
+	@see `openfl.display.DisplayObject.filters`
+	@see `openfl.display.BitmapData.applyFilter`
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @:access(openfl.geom.ColorTransform)
 @:access(openfl.geom.Point)
 @:access(openfl.geom.Rectangle)
 @:final class GlowFilter extends BitmapFilter
 {
-	@:noCompletion private static var __invertAlphaShader = new InvertAlphaShader();
-	@:noCompletion private static var __blurAlphaShader = new BlurAlphaShader();
-	@:noCompletion private static var __combineShader = new CombineShader();
-	@:noCompletion private static var __innerCombineShader = new InnerCombineShader();
-	@:noCompletion private static var __combineKnockoutShader = new CombineKnockoutShader();
-	@:noCompletion private static var __innerCombineKnockoutShader = new InnerCombineKnockoutShader();
+	@:noCompletion private static var __invertAlphaShader:InvertAlphaShader;
+	@:noCompletion private static inline function __getInvertAlphaShader():InvertAlphaShader
+	{
+		if (__invertAlphaShader == null) __invertAlphaShader = new InvertAlphaShader();
+		return __invertAlphaShader;
+	}
+
+	@:noCompletion private static var __blurAlphaShader:BlurAlphaShader;
+	@:noCompletion private static inline function __getBlurAlphaShader():BlurAlphaShader
+	{
+		if (__blurAlphaShader == null) __blurAlphaShader = new BlurAlphaShader();
+		return __blurAlphaShader;
+	}
+
+	@:noCompletion private static var __combineShader:CombineShader;
+	@:noCompletion private static inline function __getCombineShader():CombineShader
+	{
+		if (__combineShader == null) __combineShader = new CombineShader();
+		return __combineShader;
+	}
+
+	@:noCompletion private static var __innerCombineShader:InnerCombineShader;
+	@:noCompletion private static inline function __getInnerCombineShader():InnerCombineShader
+	{
+		if (__innerCombineShader == null) __innerCombineShader = new InnerCombineShader();
+		return __innerCombineShader;
+	}
+
+	@:noCompletion private static var __combineKnockoutShader:CombineKnockoutShader;
+	@:noCompletion private static inline function __getCombineKnockoutShader():CombineKnockoutShader
+	{
+		if (__combineKnockoutShader == null) __combineKnockoutShader = new CombineKnockoutShader();
+		return __combineKnockoutShader;
+	}
+
+	@:noCompletion private static var __innerCombineKnockoutShader:InnerCombineKnockoutShader;
+	@:noCompletion private static inline function __getInnerCombineKnockoutShader():InnerCombineKnockoutShader
+	{
+		if (__innerCombineKnockoutShader == null) __innerCombineKnockoutShader = new InnerCombineKnockoutShader();
+		return __innerCombineKnockoutShader;
+	}
+
 
 	/**
 		The alpha transparency value for the color. Valid values are 0 to 1. For
@@ -147,46 +180,6 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 	@:noCompletion private var __quality:Int;
 	@:noCompletion private var __strength:Float;
 	@:noCompletion private var __verticalPasses:Int;
-
-	#if openfljs
-	@:noCompletion private static function __init__()
-	{
-		untyped Object.defineProperties(GlowFilter.prototype, {
-			"alpha": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_alpha (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_alpha (v); }")
-			},
-			"blurX": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_blurX (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_blurX (v); }")
-			},
-			"blurY": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_blurY (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_blurY (v); }")
-			},
-			"color": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_color (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_color (v); }")
-			},
-			"inner": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_inner (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_inner (v); }")
-			},
-			"knockout": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_knockout (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_knockout (v); }")
-			},
-			"quality": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_quality (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_quality (v); }")
-			},
-			"strength": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_strength (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_strength (v); }")
-			},
-		});
-	}
-	#end
 
 	/**
 		Initializes a new GlowFilter instance with the specified parameters.
@@ -277,7 +270,7 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 		// First pass of inner glow is invert alpha
 		if (__inner && pass == 0)
 		{
-			return __invertAlphaShader;
+			return __getInvertAlphaShader();
 		}
 
 		var blurPass = pass - (__inner ? 1 : 0);
@@ -285,7 +278,7 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 
 		if (blurPass < numBlurPasses)
 		{
-			var shader = __blurAlphaShader;
+			var shader = __getBlurAlphaShader();
 			if (blurPass < __horizontalPasses)
 			{
 				var scale = Math.pow(0.5, blurPass >> 1) * 0.5;
@@ -309,13 +302,13 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 		{
 			if (__knockout)
 			{
-				var shader = __innerCombineKnockoutShader;
+				var shader = __getInnerCombineKnockoutShader();
 				shader.sourceBitmap.input = sourceBitmapData;
 				shader.offset.value[0] = 0.0;
 				shader.offset.value[1] = 0.0;
 				return shader;
 			}
-			var shader = __innerCombineShader;
+			var shader = __getInnerCombineShader();
 			shader.sourceBitmap.input = sourceBitmapData;
 			shader.offset.value[0] = 0.0;
 			shader.offset.value[1] = 0.0;
@@ -325,13 +318,13 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 		{
 			if (__knockout)
 			{
-				var shader = __combineKnockoutShader;
+				var shader = __getCombineKnockoutShader();
 				shader.sourceBitmap.input = sourceBitmapData;
 				shader.offset.value[0] = 0.0;
 				shader.offset.value[1] = 0.0;
 				return shader;
 			}
-			var shader = __combineShader;
+			var shader = __getCombineShader();
 			shader.sourceBitmap.input = sourceBitmapData;
 			shader.offset.value[0] = 0.0;
 			shader.offset.value[1] = 0.0;
@@ -470,14 +463,9 @@ import lime._internal.graphics.ImageDataUtil; // TODO
 	}
 }
 
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 private class InvertAlphaShader extends BitmapFilterShader
 {
-	@:glFragmentSource("
-		uniform sampler2D openfl_Texture;
+	@:glFragmentSource("#pragma header
 		varying vec2 vTexCoord;
 
 		void main(void) {
@@ -485,10 +473,7 @@ private class InvertAlphaShader extends BitmapFilterShader
 			gl_FragColor = vec4(texel.rgb, 1.0 - texel.a);
 		}
 	")
-	@:glVertexSource("
-		attribute vec4 openfl_Position;
-		attribute vec2 openfl_TextureCoord;
-		uniform mat4 openfl_Matrix;
+	@:glVertexSource("#pragma header
 		varying vec2 vTexCoord;
 
 		void main(void) {
@@ -502,14 +487,9 @@ private class InvertAlphaShader extends BitmapFilterShader
 	}
 }
 
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 private class BlurAlphaShader extends BitmapFilterShader
 {
-	@:glFragmentSource("
-		uniform sampler2D openfl_Texture;
+	@:glFragmentSource("#pragma header
 		uniform vec4 uColor;
 		uniform float uStrength;
 		varying vec2 vTexCoord;
@@ -538,13 +518,7 @@ private class BlurAlphaShader extends BitmapFilterShader
 			gl_FragColor = uColor * clamp(a * uStrength, 0.0, 1.0);
 		}
 	")
-	@:glVertexSource("
-		attribute vec4 openfl_Position;
-		attribute vec2 openfl_TextureCoord;
-
-		uniform mat4 openfl_Matrix;
-		uniform vec2 openfl_TextureSize;
-
+	@:glVertexSource("#pragma header
 		uniform vec2 uRadius;
 		varying vec2 vTexCoord;
 		varying vec2 vBlurCoords[6];
@@ -575,14 +549,9 @@ private class BlurAlphaShader extends BitmapFilterShader
 	}
 }
 
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 private class CombineShader extends BitmapFilterShader
 {
-	@:glFragmentSource("
-		uniform sampler2D openfl_Texture;
+	@:glFragmentSource("#pragma header
 		uniform sampler2D sourceBitmap;
 		varying vec4 textureCoords;
 
@@ -593,10 +562,7 @@ private class CombineShader extends BitmapFilterShader
 			gl_FragColor = src + glow * (1.0 - src.a);
 		}
 	")
-	@:glVertexSource("attribute vec4 openfl_Position;
-		attribute vec2 openfl_TextureCoord;
-		uniform mat4 openfl_Matrix;
-		uniform vec2 openfl_TextureSize;
+	@:glVertexSource("#pragma header
 		uniform vec2 offset;
 		varying vec4 textureCoords;
 
@@ -614,14 +580,9 @@ private class CombineShader extends BitmapFilterShader
 	}
 }
 
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 private class InnerCombineShader extends BitmapFilterShader
 {
-	@:glFragmentSource("
-		uniform sampler2D openfl_Texture;
+	@:glFragmentSource("#pragma header
 		uniform sampler2D sourceBitmap;
 		varying vec4 textureCoords;
 
@@ -632,10 +593,7 @@ private class InnerCombineShader extends BitmapFilterShader
 			gl_FragColor = vec4((src.rgb * (1.0 - glow.a)) + (glow.rgb * src.a), src.a);
 		}
 	")
-	@:glVertexSource("attribute vec4 openfl_Position;
-		attribute vec2 openfl_TextureCoord;
-		uniform mat4 openfl_Matrix;
-		uniform vec2 openfl_TextureSize;
+	@:glVertexSource("#pragma header
 		uniform vec2 offset;
 		varying vec4 textureCoords;
 
@@ -653,14 +611,9 @@ private class InnerCombineShader extends BitmapFilterShader
 	}
 }
 
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 private class CombineKnockoutShader extends BitmapFilterShader
 {
-	@:glFragmentSource("
-		uniform sampler2D openfl_Texture;
+	@:glFragmentSource("#pragma header
 		uniform sampler2D sourceBitmap;
 		varying vec4 textureCoords;
 
@@ -671,10 +624,7 @@ private class CombineKnockoutShader extends BitmapFilterShader
 			gl_FragColor = glow * (1.0 - src.a);
 		}
 	")
-	@:glVertexSource("attribute vec4 openfl_Position;
-		attribute vec2 openfl_TextureCoord;
-		uniform mat4 openfl_Matrix;
-		uniform vec2 openfl_TextureSize;
+	@:glVertexSource("#pragma header
 		uniform vec2 offset;
 		varying vec4 textureCoords;
 
@@ -692,14 +642,9 @@ private class CombineKnockoutShader extends BitmapFilterShader
 	}
 }
 
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 private class InnerCombineKnockoutShader extends BitmapFilterShader
 {
-	@:glFragmentSource("
-		uniform sampler2D openfl_Texture;
+	@:glFragmentSource("#pragma header
 		uniform sampler2D sourceBitmap;
 		varying vec4 textureCoords;
 
@@ -710,10 +655,7 @@ private class InnerCombineKnockoutShader extends BitmapFilterShader
 			gl_FragColor = glow * src.a;
 		}
 	")
-	@:glVertexSource("attribute vec4 openfl_Position;
-		attribute vec2 openfl_TextureCoord;
-		uniform mat4 openfl_Matrix;
-		uniform vec2 openfl_TextureSize;
+	@:glVertexSource("#pragma header
 		uniform vec2 offset;
 		varying vec4 textureCoords;
 
@@ -730,6 +672,3 @@ private class InnerCombineKnockoutShader extends BitmapFilterShader
 		#end
 	}
 }
-#else
-typedef GlowFilter = flash.filters.GlowFilter;
-#end

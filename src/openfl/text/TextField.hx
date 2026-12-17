@@ -1,6 +1,5 @@
 package openfl.text;
 
-#if !flash
 import haxe.Timer;
 import openfl.text._internal.HTMLParser;
 import openfl.text._internal.TextEngine;
@@ -36,14 +35,7 @@ import js.html.DivElement;
 
 /**
 	The TextField class is used to create display objects for text display and
-	input. <ph outputclass="flexonly">You can use the TextField class to
-	perform low-level text rendering. However, in Flex, you typically use the
-	Label, Text, TextArea, and TextInput controls to process text. <ph
-	outputclass="flashonly">You can give a text field an instance name in the
-	Property inspector and use the methods and properties of the TextField
-	class to manipulate it with Haxe code. TextField instance names are
-	displayed in the Movie Explorer and in the Insert Target Path dialog box in
-	the Actions panel.
+	input.
 
 	To create a text field dynamically, use the `TextField()`
 	constructor.
@@ -54,19 +46,19 @@ import js.html.DivElement;
 
 	OpenFL provides several ways to format your text at runtime. The
 	TextFormat class lets you set character and paragraph formatting for
-	TextField objects. You can apply Cascading Style Sheets (CSS) styles to
+	TextField objects. You can apply Cascading Style Sheets(CSS) styles to
 	text fields by using the `TextField.styleSheet` property and the
 	StyleSheet class. You can use CSS to style built-in HTML tags, define new
 	formatting tags, or apply styles. You can assign HTML formatted text, which
 	optionally uses CSS styles, directly to a text field. HTML text that you
-	assign to a text field can contain embedded media (movie clips, SWF files,
+	assign to a text field can contain embedded media(movie clips, SWF files,
 	GIF files, PNG files, and JPEG files). The text wraps around the embedded
 	media in the same way that a web browser wraps text around media embedded
 	in an HTML document.
 
-	Flash Player supports a subset of HTML tags that you can use to format
+	OpenFL supports a subset of HTML tags that you can use to format
 	text. See the list of supported HTML tags in the description of the
-	`htmlText` property.
+	`TextField.htmlText` property.
 
 	@event change                    Dispatched after a control value is
 									 modified, unlike the
@@ -89,14 +81,14 @@ import js.html.DivElement;
 
 									 **Note:** The default behavior,
 									 adding the text to the text field, occurs
-									 only when Flash Player generates the
+									 only when OpenFL generates the
 									 event, which in this case happens when a
 									 user attempts to input text. You cannot
 									 put text into a text field by sending it
 									 `textInput` events.
 	@event scroll                    Dispatched by a TextField object
 									 _after_ the user scrolls.
-	@event textInput                 Flash Player dispatches the
+	@event textInput                 OpenFL dispatches the
 									 `textInput` event when a user
 									 enters one or more characters of text.
 									 Various text input methods can generate
@@ -105,7 +97,7 @@ import js.html.DivElement;
 									 speech recognition systems, and even the
 									 act of pasting plain text with no
 									 formatting or style information.
-	@event textInteractionModeChange Flash Player dispatches the
+	@event textInteractionModeChange OpenFL dispatches the
 									 `textInteractionModeChange`
 									 event when a user changes the interaction
 									 mode of a text field. for example on
@@ -121,12 +113,9 @@ import js.html.DivElement;
 	@see [Formatting text](https://books.openfl.org/openfl-developers-guide/using-the-textfield-class/formatting-text.html)
 	@see [Advanced text rendering](https://books.openfl.org/openfl-developers-guide/using-the-textfield-class/advanced-text-rendering.html)
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @:access(openfl.display.Graphics)
 @:access(openfl.errors.Error)
+@:access(openfl.events.Event)
 @:access(openfl.geom.ColorTransform)
 @:access(openfl.geom.Matrix)
 @:access(openfl.geom.Rectangle)
@@ -139,9 +128,9 @@ class TextField extends InteractiveObject
 
 	#if false
 	/**
-		When set to `true` and the text field is not in focus, Flash Player
+		When set to `true` and the text field is not in focus, OpenFL
 		highlights the selection in the text field in gray. When set to
-		`false` and the text field is not in focus, Flash Player does not
+		`false` and the text field is not in focus, OpenFL does not
 		highlight the selection in the text field.
 
 		@default false
@@ -152,7 +141,7 @@ class TextField extends InteractiveObject
 	/**
 		The type of anti-aliasing used for this text field. Use
 		`openfl.text.AntiAliasType` constants for this property. You can
-		control this setting only if the font is embedded (with the
+		control this setting only if the font is embedded(with the
 		`embedFonts` property set to `true`). The default
 		setting is `openfl.text.AntiAliasType.NORMAL`.
 
@@ -173,8 +162,8 @@ class TextField extends InteractiveObject
 		If `autoSize` is set to `TextFieldAutoSize.LEFT`,
 		the text is treated as left-justified text, meaning that the left margin
 		of the text field remains fixed and any resizing of a single line of the
-		text field is on the right margin. If the text includes a line break(for
-		example, `"\n"` or `"\r"`), the bottom is also
+		text field is on the right margin. If the text includes a line break
+		(for example, `"\n"` or `"\r"`), the bottom is also
 		resized to fit the next line of text. If `wordWrap` is also set
 		to `true`, only the bottom of the text field is resized and the
 		right side remains fixed.
@@ -183,7 +172,7 @@ class TextField extends InteractiveObject
 		`TextFieldAutoSize.RIGHT`, the text is treated as
 		right-justified text, meaning that the right margin of the text field
 		remains fixed and any resizing of a single line of the text field is on
-		the left margin. If the text includes a line break (for example,
+		the left margin. If the text includes a line break(for example,
 		`"\n" or "\r")`, the bottom is also resized to fit the next
 		line of text. If `wordWrap` is also set to `true`,
 		only the bottom of the text field is resized and the left side remains
@@ -193,7 +182,7 @@ class TextField extends InteractiveObject
 		`TextFieldAutoSize.CENTER`, the text is treated as
 		center-justified text, meaning that any resizing of a single line of the
 		text field is equally distributed to both the right and left margins. If
-		the text includes a line break (for example, `"\n"` or
+		the text includes a line break(for example, `"\n"` or
 		`"\r"`), the bottom is also resized to fit the next line of
 		text. If `wordWrap` is also set to `true`, only the
 		bottom of the text field is resized and the left and right sides remain
@@ -253,9 +242,9 @@ class TextField extends InteractiveObject
 	public var bottomScrollV(get, never):Int;
 
 	/**
-		The index of the insertion point (caret) position. If no insertion point
+		The index of the insertion point(caret) position. If no insertion point
 		is displayed, the value is the position the insertion point would be if
-		you restored focus to the field (typically where the insertion point last
+		you restored focus to the field(typically where the insertion point last
 		was, or 0 if the field has not had focus).
 
 		Selection span indexes are zero-based(for example, the first position
@@ -325,24 +314,8 @@ class TextField extends InteractiveObject
 	public var displayAsPassword(get, set):Bool;
 
 	/**
-		The character used to mask the text when `displayAsPassword` is enabled.
-	**/
-	public var passwordChar(get, set):String;
-
-	/**
-		The color of the text inside the selection (CNE compatibility).
-	**/
-	public var selectionTextColor(get, set):Int;
-
-	/**
-		The color of the selection highlight (CNE compatibility).
-	**/
-	public var selectionHighlightColor(get, set):Int;
-
-	/**
 		Specifies whether to render by using embedded font outlines. If
-		`false`, Flash Player renders the text field by using device
-		fonts.
+		`false`, OpenFL renders the text field by using device fonts.
 
 		If you set the `embedFonts` property to `true`
 		for a text field, you must specify a font for that text by using the
@@ -360,7 +333,7 @@ class TextField extends InteractiveObject
 		The type of grid fitting used for this text field. This property
 		applies only if the `openfl.text.AntiAliasType` property of the text
 		field is set to `openfl.text.AntiAliasType.ADVANCED`.
-		The type of grid fitting used determines whether Flash Player forces
+		The type of grid fitting used determines whether OpenFL forces
 		strong horizontal and vertical lines to fit to a pixel or subpixel
 		grid, or not at all.
 
@@ -379,34 +352,34 @@ class TextField extends InteractiveObject
 
 	/**
 		Contains the HTML representation of the text field contents.
-		Flash Player supports the following HTML tags:
+		OpenFL supports the following HTML tags:
 
 		| Tag |  Description  |
 		| --- | --- |
-		| Anchor tag | The `<a>` tag creates a hypertext link and supports the following attributes:<ul><li>`target`: Specifies the name of the target window where you load the page. Options include `_self`, `_blank`, `_parent`, and `_top`. The `_self` option specifies the current frame in the current window, `_blank` specifies a new window, `_parent` specifies the parent of the current frame, and `_top` specifies the top-level frame in the current window.</li><li>`href`: Specifies a URL or a `link` event. The URL can be either absolute or relative to the location of the SWF file that is loading the page. An example of an absolute reference to a URL is `http://www.adobe.com`; an example of a relative reference is `/index.html`. Absolute URLs must be prefixed with http://; otherwise, Flash Player or AIR treats them as relative URLs. You can use the `link` event to cause the link to execute a Haxe function instead of opening a URL. To specify a `link` event, use the event scheme instead of the http scheme in your `href` attribute. An example is `href="event:myText"` instead of `href="http://myURL"`; when the user clicks a hypertext link that contains the event scheme, the text field dispatches a `link` TextEvent with its `text` property set to "`myText`". You can then create a Haxe function that executes whenever the link TextEvent is dispatched. You can also define `a:link`, `a:hover`, and `a:active` styles for anchor tags by using style sheets.</li></ul> |
+		| Anchor tag | The `<a>` tag creates a hypertext link and supports the following attributes:<ul><li>`target`: Specifies the name of the target window where you load the page. Options include `_self`, `_blank`, `_parent`, and `_top`. The `_self` option specifies the current frame in the current window, `_blank` specifies a new window, `_parent` specifies the parent of the current frame, and `_top` specifies the top-level frame in the current window.</li><li>`href`: Specifies a URL or a `link` event. The URL can be either absolute or relative to the location of the SWF file that is loading the page. An example of an absolute reference to a URL is `http://www.adobe.com`; an example of a relative reference is `/index.html`. Absolute URLs must be prefixed with http://; otherwise, OpenFL treats them as relative URLs. You can use the `link` event to cause the link to execute a Haxe function instead of opening a URL. To specify a `link` event, use the event scheme instead of the http scheme in your `href` attribute. An example is `href="event:myText"` instead of `href="http://myURL"`; when the user clicks a hypertext link that contains the event scheme, the text field dispatches a `link` TextEvent with its `text` property set to "`myText`". You can then create a Haxe function that executes whenever the link TextEvent is dispatched. You can also define `a:link`, `a:hover`, and `a:active` styles for anchor tags by using style sheets.</li></ul> |
 		| Bold tag | The `<b>` tag renders text as bold. A bold typeface must be available for the font used. |
 		| Break tag | The `<br>` tag creates a line break in the text field. Set the text field to be a multiline text field to use this tag.  |
-		| Font tag | The `<font>` tag specifies a font or list of fonts to display the text.The font tag supports the following attributes:<ul><li>`color`: Only hexadecimal color (`#FFFFFF`) values are supported.</li><li>`face`: Specifies the name of the font to use. As shown in the following example, you can specify a list of comma-delimited font names, in which case Flash Player selects the first available font. If the specified font is not installed on the local computer system or isn't embedded in the SWF file, Flash Player selects a substitute font.</li><li>`size`: Specifies the size of the font. You can use absolute pixel sizes, such as 16 or 18, or relative point sizes, such as +2 or -4.</li></ul> |
-		| Image tag | The `<img>` tag lets you embed external image files (JPEG, GIF, PNG), SWF files, and movie clips inside text fields. Text automatically flows around images you embed in text fields. You must set the text field to be multiline to wrap text around an image.<br>The `<img>` tag supports the following attributes:<ul><li>`src`: Specifies the URL to an image or SWF file, or the linkage identifier for a movie clip symbol in the library. This attribute is required; all other attributes are optional. External files (JPEG, GIF, PNG, and SWF files) do not show until they are downloaded completely.</li><li>`width`: The width of the image, SWF file, or movie clip being inserted, in pixels.</li><li>`height`: The height of the image, SWF file, or movie clip being inserted, in pixels.</li><li>`align`: Specifies the horizontal alignment of the embedded image within the text field. Valid values are `left` and `right`. The default value is `left`.</li><li>`hspace`: Specifies the amount of horizontal space that surrounds the image where no text appears. The default value is 8.</li><li>`vspace`: Specifies the amount of vertical space that surrounds the image where no text appears. The default value is 8.</li><li>`id`: Specifies the name for the movie clip instance (created by Flash Player) that contains the embedded image file, SWF file, or movie clip. This approach is used to control the embedded content with Haxe.</li><li>`checkPolicyFile`: Specifies that Flash Player checks for a URL policy file on the server associated with the image domain. If a policy file exists, SWF files in the domains listed in the file can access the data of the loaded image, for example, by calling the `BitmapData.draw()` method with this image as the `source` parameter. For more information related to security, see the Flash Player Developer Center Topic: [Security](http://www.adobe.com/go/devnet_security_en).</li></ul>Flash displays media embedded in a text field at full size. To specify the dimensions of the media you are embedding, use the `<img>` tag `height` and `width` attributes. <br>In general, an image embedded in a text field appears on the line following the `<img>` tag. However, when the `<img>` tag is the first character in the text field, the image appears on the first line of the text field.<br>For AIR content in the application security sandbox, AIR ignores `img` tags in HTML content in OpenFL TextField objects. This is to prevent possible phishing attacks. |
+		| Font tag | The `<font>` tag specifies a font or list of fonts to display the text.The font tag supports the following attributes:<ul><li>`color`: Only hexadecimal color (`#FFFFFF`) values are supported.</li><li>`face`: Specifies the name of the font to use. As shown in the following example, you can specify a list of comma-delimited font names, in which case OpenFL selects the first available font. If the specified font is not installed on the local computer system or isn't embedded in the SWF file, OpenFL selects a substitute font.</li><li>`size`: Specifies the size of the font. You can use absolute pixel sizes, such as 16 or 18, or relative point sizes, such as +2 or -4.</li></ul> |
+		| Image tag | The `<img>` tag lets you embed external image files (JPEG, GIF, PNG), SWF files, and movie clips inside text fields. Text automatically flows around images you embed in text fields. You must set the text field to be multiline to wrap text around an image.<br>The `<img>` tag supports the following attributes:<ul><li>`src`: Specifies the URL to an image or SWF file, or the linkage identifier for a movie clip symbol in the library. This attribute is required; all other attributes are optional. External files (JPEG, GIF, PNG, and SWF files) do not show until they are downloaded completely.</li><li>`width`: The width of the image, SWF file, or movie clip being inserted, in pixels.</li><li>`height`: The height of the image, SWF file, or movie clip being inserted, in pixels.</li><li>`align`: Specifies the horizontal alignment of the embedded image within the text field. Valid values are `left` and `right`. The default value is `left`.</li><li>`hspace`: Specifies the amount of horizontal space that surrounds the image where no text appears. The default value is 8.</li><li>`vspace`: Specifies the amount of vertical space that surrounds the image where no text appears. The default value is 8.</li><li>`id`: Specifies the name for the movie clip instance (created by OpenFL) that contains the embedded image file, SWF file, or movie clip. This approach is used to control the embedded content with Haxe.</li><li>`checkPolicyFile`: Specifies that Flash Player checks for a URL policy file on the server associated with the image domain. If a policy file exists, SWF files in the domains listed in the file can access the data of the loaded image, for example, by calling the `BitmapData.draw()` method with this image as the `source` parameter. For more information related to security, see the Flash Player Developer Center Topic: [Security](http://www.adobe.com/go/devnet_security_en).</li></ul>Flash displays media embedded in a text field at full size. To specify the dimensions of the media you are embedding, use the `<img>` tag `height` and `width` attributes. <br>In general, an image embedded in a text field appears on the line following the `<img>` tag. However, when the `<img>` tag is the first character in the text field, the image appears on the first line of the text field.<br>For AIR content in the application security sandbox, AIR ignores `img` tags in HTML content in OpenFL TextField objects. This is to prevent possible phishing attacks. |
 		| Italic tag | The `<i>` tag displays the tagged text in italics. An italic typeface must be available for the font used. |
-		| List item tag | The `<li>` tag places a bullet in front of the text that it encloses.<br>**Note:** Because Flash Player and AIR do not recognize ordered and unordered list tags (`<ol>` and `<ul>`, they do not modify how your list is rendered. All lists are unordered and all list items use bullets. |
+		| List item tag | The `<li>` tag places a bullet in front of the text that it encloses.<br>**Note:** Because OpenFL does not recognize ordered and unordered list tags (`<ol>` and `<ul>`, they do not modify how your list is rendered. All lists are unordered and all list items use bullets. |
 		| Paragraph tag | The `<p>` tag creates a new paragraph. The text field must be set to be a multiline text field to use this tag. The `<p>` tag supports the following attributes:<ul><li>align: Specifies alignment of text within the paragraph; valid values are `left`, `right`, `justify`, and `center`.</li><li>class: Specifies a CSS style class defined by a openfl.text.StyleSheet object.</li></ul> |
 		| Span tag | The `<span>` tag is available only for use with CSS text styles. It supports the following attribute:<ul><li>class: Specifies a CSS style class defined by a openfl.text.StyleSheet object.</li></ul> |
 		| Text format tag | The `<textformat>` tag lets you use a subset of paragraph formatting properties of the TextFormat class within text fields, including line leading, indentation, margins, and tab stops. You can combine `<textformat>` tags with the built-in HTML tags.<br>The `<textformat>` tag has the following attributes:<li>`blockindent`: Specifies the block indentation in points; corresponds to `TextFormat.blockIndent`.</li><li>`indent`: Specifies the indentation from the left margin to the first character in the paragraph; corresponds to `TextFormat.indent`. Both positive and negative numbers are acceptable.</li><li>`leading`: Specifies the amount of leading (vertical space) between lines; corresponds to `TextFormat.leading`. Both positive and negative numbers are acceptable.</li><li>`leftmargin`: Specifies the left margin of the paragraph, in points; corresponds to `TextFormat.leftMargin`.</li><li>`rightmargin`: Specifies the right margin of the paragraph, in points; corresponds to `TextFormat.rightMargin`.</li><li>`tabstops`: Specifies custom tab stops as an array of non-negative integers; corresponds to `TextFormat.tabStops`.</li></ul> |
 		| Underline tag | The `<u>` tag underlines the tagged text. |
 
-		Flash Player and AIR support the following HTML entities:
+		OpenFL supports the following HTML entities:
 
 		| Entity | Description |
 		| --- | --- |
-		| &amp;lt; | < (less than) |
-		| &amp;gt; | > (greater than) |
-		| &amp;amp; | & (ampersand) |
-		| &amp;quot; | " (double quotes) |
-		| &amp;apos; | ' (apostrophe, single quote) |
+		| `&lt;` | < (less than) |
+		| `&gt;` | > (greater than) |
+		| `&amp;` | & (ampersand) |
+		| `&quot;` | " (double quotes) |
+		| `&apos;` | ' (apostrophe, single quote) |
 
-		Flash Player and AIR also support explicit character codes, such as
-		&#38; (ASCII ampersand) and &#x20AC; (Unicode € symbol).
+		OpenFL also supports explicit character codes, such as
+		`&#38;` (ASCII ampersand) and `&#x20AC;` (Unicode € symbol).
 	**/
 	public var htmlText(get, set):UTF8String;
 
@@ -438,7 +411,7 @@ class TextField extends InteractiveObject
 	public var maxScrollV(get, never):Int;
 
 	/**
-		A Boolean value that indicates whether Flash Player automatically scrolls
+		A Boolean value that indicates whether OpenFL automatically scrolls
 		multiline text fields when the user clicks a text field and rolls the mouse wheel.
 		By default, this value is `true`. This property is useful if you want to prevent
 		mouse wheel scrolling of text fields, or implement your own text field scrolling.
@@ -450,7 +423,7 @@ class TextField extends InteractiveObject
 		`true`, the text field is multiline; if the value is
 		`false`, the text field is a single-line text field. In a field
 		of type `TextFieldType.INPUT`, the `multiline` value
-		determines whether the `Enter` key creates a new line (a value
+		determines whether the `Enter` key creates a new line(a value
 		of `false`, and the `Enter` key is ignored). If you
 		paste text into a `TextField` with a `multiline`
 		value of `false`, newlines are stripped out of the text.
@@ -475,8 +448,7 @@ class TextField extends InteractiveObject
 		enter only characters in the string into the text field. The string is
 		scanned from left to right. You can specify a range by using the hyphen
 		(-) character. Only user interaction is restricted; a script can put any
-		text into the text field. <ph outputclass="flashonly">This property does
-		not synchronize with the Embed font options in the Property inspector.
+		text into the text field.
 
 		If the string begins with a caret(^) character, all characters are
 		initially accepted and succeeding characters in the string are excluded
@@ -507,7 +479,7 @@ class TextField extends InteractiveObject
 
 		You can use the `\u` escape sequence to construct
 		`restrict` strings. The following code includes only the
-		characters from ASCII 32 (space) to ASCII 126 (tilde).
+		characters from ASCII 32(space) to ASCII 126(tilde).
 		`my_txt.restrict = "\u0020-\u007E";`
 
 		@default null
@@ -524,12 +496,12 @@ class TextField extends InteractiveObject
 		The units of horizontal scrolling are pixels, whereas the units of
 		vertical scrolling are lines. Horizontal scrolling is measured in pixels
 		because most fonts you typically use are proportionally spaced; that is,
-		the characters can have different widths. Flash Player performs vertical
+		the characters can have different widths. OpenFL performs vertical
 		scrolling by line because users usually want to see a complete line of
 		text rather than a partial line. Even if a line uses multiple fonts, the
 		height of the line adjusts to fit the largest font in use.
 
-		**Note:** The `scrollH` property is zero-based, not
+		**Note: **The `scrollH` property is zero-based, not
 		1-based like the `scrollV` vertical scrolling property.
 	**/
 	public var scrollH(get, set):Int;
@@ -541,7 +513,7 @@ class TextField extends InteractiveObject
 
 		The units of vertical scrolling are lines, whereas the units of
 		horizontal scrolling are pixels. If the first line displayed is the first
-		line in the text field, scrollV is set to 1 (not 0). Horizontal scrolling
+		line in the text field, scrollV is set to 1(not 0). Horizontal scrolling
 		is measured in pixels because most fonts are proportionally spaced; that
 		is, the characters can have different widths. Flash performs vertical
 		scrolling by line because users usually want to see a complete line of
@@ -650,6 +622,28 @@ class TextField extends InteractiveObject
 	public var textColor(get, set):Int;
 
 	/**
+		The color of the text within the selection range in a text field, in
+		hexadecimal format. The hexadecimal color system uses six digits to
+		represent color values. Each digit has 16 possible values or characters.
+		The characters range from 0-9 and then A-F. For example, black is
+		`0x000000`; white is `0xFFFFFF`.
+
+		@default 0xffffff
+	**/
+	public var selectionTextColor(get, set):Int;
+
+	/**
+		The color of the highlight that appears around the text within the
+		selection range in a text field, in hexadecimal format. The hexadecimal
+		color system uses six digits to represent color values. Each digit has
+		16 possible values or characters. The characters range from 0-9 and then
+		A-F. For example, black is `0x000000`; white is `0xFFFFFF`.
+
+		@default 0(0x000000)
+	**/
+	public var selectionHighlightColor(get, set):Int;
+
+	/**
 		The height of the text in pixels.
 	**/
 	public var textHeight(get, never):Float;
@@ -697,7 +691,7 @@ class TextField extends InteractiveObject
 	#if false
 	/**
 		Specifies whether to copy and paste the text formatting along with the
-		text. When set to `true`, Flash Player copies and pastes formatting
+		text. When set to `true`, OpenFL copies and pastes formatting
 		(such as alignment, bold, and italics) when you copy and paste between
 		text fields. Both the origin and destination text fields for the copy
 		and paste procedure must have `useRichTextClipboard` set to `true`.
@@ -714,6 +708,14 @@ class TextField extends InteractiveObject
 	**/
 	public var wordWrap(get, set):Bool;
 
+	/**
+		The character to be displayed when displayAsPassword is set to true.
+		The default value is `*`.
+
+		The `passwordChar` property is ignored in Flash Player and AIR targets.
+	**/
+	public var passwordChar(get, set):String;
+
 	@:noCompletion private var __wordSelection:Bool;
 	@:noCompletion private var __lineSelection:Bool;
 	@:noCompletion private var __specialSelectionInitialIndex:Int;
@@ -723,8 +725,6 @@ class TextField extends InteractiveObject
 	@:noCompletion private var __dirty:Bool;
 	@:noCompletion private var __displayAsPassword:Bool;
 	@:noCompletion private var __passwordChar:String;
-	@:noCompletion private var __selectionTextColor:Int = 0xffffff;
-	@:noCompletion private var __selectionHighlightColor:Int = 0x000000;
 	@:noCompletion private var __domRender:Bool;
 	@:noCompletion private var __inputEnabled:Bool;
 	@:noCompletion private var __isHTML:Bool;
@@ -746,115 +746,6 @@ class TextField extends InteractiveObject
 	@:noCompletion private var __forceCachedBitmapUpdate:Bool = false;
 	#end
 
-	#if openfljs
-	@:noCompletion private static function __init__()
-	{
-		untyped Object.defineProperties(TextField.prototype, {
-			"antiAliasType": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_antiAliasType (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_antiAliasType (v); }")
-			},
-			"autoSize": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_autoSize (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_autoSize (v); }")
-			},
-			"background": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_background (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_background (v); }")
-			},
-			"backgroundColor": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_backgroundColor (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_backgroundColor (v); }")
-			},
-			"border": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_border (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_border (v); }")
-			},
-			"borderColor": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_borderColor (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_borderColor (v); }")
-			},
-			"bottomScrollV": {get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_bottomScrollV (); }")},
-			"defaultTextFormat": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_defaultTextFormat (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_defaultTextFormat (v); }")
-			},
-			"displayAsPassword": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_displayAsPassword (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_displayAsPassword (v); }")
-			},
-			"embedFonts": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_embedFonts (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_embedFonts (v); }")
-			},
-			"gridFitType": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_gridFitType (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_gridFitType (v); }")
-			},
-			"htmlText": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_htmlText (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_htmlText (v); }")
-			},
-			"length": {get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_length (); }")},
-			"maxChars": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_maxChars (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_maxChars (v); }")
-			},
-			"maxScrollH": {get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_maxScrollH (); }")},
-			"maxScrollV": {get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_maxScrollV (); }")},
-			"mouseWheelEnabled": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_mouseWheelEnabled (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_mouseWheelEnabled (v); }")
-			},
-			"multiline": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_multiline (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_multiline (v); }")
-			},
-			"numLines": {get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_numLines (); }")},
-			"restrict": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_restrict (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_restrict (v); }")
-			},
-			"scrollH": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_scrollH (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_scrollH (v); }")
-			},
-			"scrollV": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_scrollV (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_scrollV (v); }")
-			},
-			"selectable": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_selectable (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_selectable (v); }")
-			},
-			"selectionBeginIndex": {get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_selectionBeginIndex (); }")},
-			"selectionEndIndex": {get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_selectionEndIndex (); }")},
-			"sharpness": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_sharpness (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_sharpness (v); }")
-			},
-			"text": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_text (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_text (v); }")
-			},
-			"textColor": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_textColor (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_textColor (v); }")
-			},
-			"textHeight": {get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_textHeight (); }")},
-			"textWidth": {get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_textWidth (); }")},
-			"type": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_type (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_type (v); }")
-			},
-			"wordWrap": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_wordWrap (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_wordWrap (v); }")
-			},
-		});
-	}
-	#end
-
 	/**
 		Creates a new TextField instance. After you create the TextField instance,
 		call the `addChild()` or `addChildAt()` method of
@@ -869,17 +760,26 @@ class TextField extends InteractiveObject
 
 		__wordSelection = false;
 		__drawableType = TEXT_FIELD;
-		__caretIndex = -1;
-		__selectionIndex = -1;
+		__caretIndex = 0;
+		__selectionIndex = 0;
 		__displayAsPassword = false;
-	__passwordChar = "*";
+		__passwordChar = "*";
 		__graphics = new Graphics(this);
+		#if (js && html5)
+		// Graphics adds an implicit moveTo(0, 0) for HTML Canvas, but we need
+		// an empty command buffer for TextField or it won't render correctly.
+		// calling clear() adds moveTo(0, 0) as the first command again, so just
+		// clear the command buffer directly.
+		__graphics.__commands.clear();
+		#end
 		__textEngine = new TextEngine(this);
 		__layoutDirty = true;
 		__offsetX = 0;
 		__offsetY = 0;
 		__mouseWheelEnabled = true;
 		__text = "";
+
+		doubleClickEnabled = true;
 
 		if (__defaultTextFormat == null)
 		{
@@ -898,6 +798,7 @@ class TextField extends InteractiveObject
 		addEventListener(FocusEvent.FOCUS_OUT, this_onFocusOut);
 		addEventListener(KeyboardEvent.KEY_DOWN, this_onKeyDown);
 		addEventListener(MouseEvent.MOUSE_WHEEL, this_onMouseWheel);
+		addEventListener(MouseEvent.DOUBLE_CLICK, this_onDoubleClick);
 	}
 
 	/**
@@ -957,7 +858,7 @@ class TextField extends InteractiveObject
 
 		@param x The _x_ coordinate of the character.
 		@param y The _y_ coordinate of the character.
-		@return The zero-based index value of the character (for example, the
+		@return The zero-based index value of the character(for example, the
 				first position is 0, the second position is 1, and so on). Returns
 				-1 if the point is not over any character.
 	**/
@@ -1056,7 +957,7 @@ class TextField extends InteractiveObject
 
 		@param x The _x_ coordinate of the line.
 		@param y The _y_ coordinate of the line.
-		@return The zero-based index value of the line (for example, the first
+		@return The zero-based index value of the line(for example, the first
 				line is 0, the second line is 1, and so on). Returns -1 if the
 				point is not over any line.
 	**/
@@ -1175,7 +1076,7 @@ class TextField extends InteractiveObject
 		Returns the character index of the first character in the line that the
 		`lineIndex` parameter specifies.
 
-		@param lineIndex The zero-based index value of the line (for example, the
+		@param lineIndex The zero-based index value of the line(for example, the
 						 first line is 0, the second line is 1, and so on).
 		@return The zero-based index value of the first character in the line.
 		@throws RangeError The line number specified is out of range.
@@ -1184,7 +1085,11 @@ class TextField extends InteractiveObject
 	{
 		__updateLayout();
 
-		if (lineIndex < 0 || lineIndex > __textEngine.numLines - 1) return -1;
+		if (lineIndex < 0)
+		{
+			throw new RangeError();
+		}
+		if (lineIndex > __textEngine.numLines - 1) return -1;
 
 		for (group in __textEngine.layoutGroups)
 		{
@@ -1201,7 +1106,7 @@ class TextField extends InteractiveObject
 		Returns the text of the line specified by the `lineIndex`
 		parameter.
 
-		@param lineIndex The zero-based index value of the line (for example, the
+		@param lineIndex The zero-based index value of the line(for example, the
 						 first line is 0, the second line is 1, and so on).
 		@return The text string contained in the specified line.
 		@throws RangeError The line number specified is out of range.
@@ -1210,7 +1115,11 @@ class TextField extends InteractiveObject
 	{
 		__updateLayout();
 
-		if (lineIndex < 0 || lineIndex > __textEngine.numLines - 1) return null;
+		if (lineIndex < 0)
+		{
+			throw new RangeError();
+		}
+		if (lineIndex > __textEngine.numLines - 1) return null;
 
 		var startIndex = -1;
 		var endIndex = -1;
@@ -1809,6 +1718,8 @@ class TextField extends InteractiveObject
 		#if lime
 		if (stage != null)
 		{
+			stage.window.textInputEnabled = true;
+
 			#if (lime >= "8.0.0")
 			// ensure that the text field is not hidden by the soft keyboard
 			var bounds = getBounds(stage);
@@ -1823,10 +1734,13 @@ class TextField extends InteractiveObject
 				limeRect.height /= scale;
 			}
 			#end
+			// we need to call setTextInputRect() after setting textInputEnabled
+			// to true, or SDL might ignore the rectangle and think that the
+			// input is happening at 0,0
+			// strangely, the SDL docs seem to say the opposite, "this function
+			// is intended to be called before SDL_StartTextInput"
 			stage.window.setTextInputRect(limeRect);
 			#end
-
-			stage.window.textInputEnabled = true;
 
 			if (!__inputEnabled)
 			{
@@ -2041,7 +1955,7 @@ class TextField extends InteractiveObject
 	@:noCompletion private function __getPositionByIdentifier(x:Float, y:Float, line:Bool):Int
 	{
 		var position = __getPosition(x, y);
-		var delimiters = if (line) "\n" else " .,;:!?()[]{}<>/\\|-=+*&^%$#@~`'\"";
+		var delimiters = if (line) "\n" else " .,;:!?()[]{}<>/\\|-=+*&^%$#@~`'\"\n";
 		var char = __text.charAt(position);
 		if (__specialSelectionInitialIndex <= position)
 		{
@@ -2069,16 +1983,18 @@ class TextField extends InteractiveObject
 	@:noCompletion private function __getOppositeIdentifierBound(charIndex:Int, line:Bool):Int
 	{
 		var position = charIndex;
-		var delimiters = if (line) "\n" else " .,;:!?()[]{}<>/\\|-=+*&^%$#@~`'\"";
+		var delimiters = if (line) "\n" else " .,;:!?()[]{}<>/\\|-=+*&^%$#@~`'\"\n";
 		var char = __text.charAt(position);
 
 		if (position <= __caretIndex)
 		{
-			while (delimiters.indexOf(char) == -1 && position > 0)
+			if (position == 0) return position;
+			do
 			{
 				position--;
 				char = __text.charAt(position);
 			}
+			while (delimiters.indexOf(char) == -1 && position > 0);
 			if (position == 0) return position;
 			position++;
 		}
@@ -2385,6 +2301,9 @@ class TextField extends InteractiveObject
 	{
 		if (stage == null) return;
 
+		var oldScrollH = scrollH;
+		var oldScrollV = scrollV;
+
 		var bounds:Rectangle = this.getBounds(this);
 
 		if (mouseX > bounds.width - 1)
@@ -2410,7 +2329,15 @@ class TextField extends InteractiveObject
 			}
 			__mouseScrollVCounter = 0;
 		}
-		stage_onMouseMove(null);
+
+		// if the scroll position changed, then we may need to update selection.
+		// however, we shouldn't call it if the scroll position hasn't changed
+		// because that might overwrite the values of a recent call to the
+		// setSelection() method.
+		if (scrollH != oldScrollH || scrollV != oldScrollV)
+		{
+			stage_onMouseMove(null);
+		}
 	}
 
 	@:noCompletion private function __updateScrollH():Void
@@ -2429,7 +2356,7 @@ class TextField extends InteractiveObject
 
 		// margins are ignored here
 
-		if (__caretIndex == 0 || getLineOffset(getLineIndexOfChar(__caretIndex)) == __caretIndex)
+		if (__caretIndex <= 0 || getLineOffset(getLineIndexOfChar(__caretIndex)) == __caretIndex)
 		{
 			// first index in a line is always at 0 scrollH
 			tempScrollH = 0;
@@ -2760,55 +2687,6 @@ class TextField extends InteractiveObject
 		return value;
 	}
 
-	@:noCompletion private function get_passwordChar():String
-	{
-		return __passwordChar;
-	}
-
-	@:noCompletion private function set_passwordChar(value:String):String
-	{
-		if (value != __passwordChar)
-		{
-			__passwordChar = value;
-			__setRenderDirty();
-			__updateText(__text);
-		}
-
-		return value;
-	}
-
-	@:noCompletion private function get_selectionTextColor():Int
-	{
-		return __selectionTextColor;
-	}
-
-	@:noCompletion private function set_selectionTextColor(value:Int):Int
-	{
-		if (value != __selectionTextColor)
-		{
-			__dirty = true;
-			__setRenderDirty();
-		}
-
-		return __selectionTextColor = value;
-	}
-
-	@:noCompletion private function get_selectionHighlightColor():Int
-	{
-		return __selectionHighlightColor;
-	}
-
-	@:noCompletion private function set_selectionHighlightColor(value:Int):Int
-	{
-		if (value != __selectionHighlightColor)
-		{
-			__dirty = true;
-			__setRenderDirty();
-		}
-
-		return __selectionHighlightColor = value;
-	}
-
 	@:noCompletion private function get_embedFonts():Bool
 	{
 		return __textEngine.embedFonts;
@@ -2846,11 +2724,18 @@ class TextField extends InteractiveObject
 	@:noCompletion private override function get_height():Float
 	{
 		__updateLayout();
-		return __textEngine.height * Math.abs(scaleY);
+		return __textEngine.height * Math.abs(__scaleY);
 	}
 
 	@:noCompletion private override function set_height(value:Float):Float
 	{
+		if (value < 0.0)
+		{
+			// ignore negative values completely, and keep the current size
+			// negative values may be achieved by setting scaleY, though
+			return __textEngine.height * Math.abs(__scaleY);
+		}
+
 		if (value != __textEngine.height)
 		{
 			__setTransformDirty();
@@ -2861,16 +2746,12 @@ class TextField extends InteractiveObject
 			__textEngine.height = value;
 		}
 
-		return __textEngine.height * Math.abs(scaleY);
+		return __textEngine.height * Math.abs(__scaleY);
 	}
 
 	@:noCompletion private function get_htmlText():String
 	{
-		// #if (js && html5)
 		return __isHTML ? __htmlText : __text;
-		// #else
-		// return __text;
-		// #end
 	}
 
 	@:noCompletion private function set_htmlText(value:String):String
@@ -3041,7 +2922,19 @@ class TextField extends InteractiveObject
 			__dirty = true;
 			__setRenderDirty();
 			__textEngine.scrollH = value;
-			dispatchEvent(new Event(Event.SCROLL));
+
+			#if openfl_pool_events
+			var scrollEvent = Event.__pool.get();
+			scrollEvent.type = Event.SCROLL;
+			#else
+			var scrollEvent = new Event(Event.SCROLL);
+			#end
+
+			dispatchEvent(scrollEvent);
+
+			#if openfl_pool_events
+			Event.__pool.release(scrollEvent);
+			#end
 		}
 
 		return __textEngine.scrollH;
@@ -3064,7 +2957,19 @@ class TextField extends InteractiveObject
 			__dirty = true;
 			__setRenderDirty();
 			__textEngine.scrollV = value;
-			dispatchEvent(new Event(Event.SCROLL));
+
+			#if openfl_pool_events
+			var scrollEvent = Event.__pool.get();
+			scrollEvent.type = Event.SCROLL;
+			#else
+			var scrollEvent = new Event(Event.SCROLL);
+			#end
+
+			dispatchEvent(scrollEvent);
+
+			#if openfl_pool_events
+			Event.__pool.release(scrollEvent);
+			#end
 		}
 
 		return __textEngine.scrollV;
@@ -3222,6 +3127,42 @@ class TextField extends InteractiveObject
 		return __textFormat.color = value;
 	}
 
+	@:noCompletion private var __selectionHighlightColor:Int = 0x000000;
+
+	@:noCompletion private function get_selectionHighlightColor():Int
+	{
+		return __selectionHighlightColor;
+	}
+
+	@:noCompletion private function set_selectionHighlightColor(value:Int):Int
+	{
+		if (value != __selectionHighlightColor)
+		{
+			__dirty = true;
+			__setRenderDirty();
+		}
+
+		return __selectionHighlightColor = value;
+	}
+
+	@:noCompletion private var __selectionTextColor:Int = 0xffffff;
+
+	@:noCompletion private function get_selectionTextColor():Int
+	{
+		return __selectionTextColor;
+	}
+
+	@:noCompletion private function set_selectionTextColor(value:Int):Int
+	{
+		if (value != __selectionTextColor)
+		{
+			__dirty = true;
+			__setRenderDirty();
+		}
+
+		return __selectionTextColor = value;
+	}
+
 	@:noCompletion private function get_textWidth():Float
 	{
 		__updateLayout();
@@ -3276,14 +3217,21 @@ class TextField extends InteractiveObject
 		return __textEngine.type;
 	}
 
-	override private function get_width():Float
+	@:noCompletion override private function get_width():Float
 	{
 		__updateLayout();
 		return __textEngine.width * Math.abs(__scaleX);
 	}
 
-	override private function set_width(value:Float):Float
+	@:noCompletion override private function set_width(value:Float):Float
 	{
+		if (value < 0.0)
+		{
+			// ignore negative values completely, and keep the current size
+			// negative values may be achieved by setting scaleX, though
+			return __textEngine.width * Math.abs(__scaleX);
+		}
+
 		if (value != __textEngine.width)
 		{
 			__setTransformDirty();
@@ -3312,6 +3260,23 @@ class TextField extends InteractiveObject
 		}
 
 		return __textEngine.wordWrap = value;
+	}
+
+	@:noCompletion private function get_passwordChar():String
+	{
+		return __passwordChar;
+	}
+
+	@:noCompletion private function set_passwordChar(value:String):String
+	{
+		if (value != __passwordChar)
+		{
+			__passwordChar = value;
+			__setRenderDirty();
+			__updateText(__text);
+		}
+
+		return value;
 	}
 
 	@:noCompletion private override function get_x():Float
@@ -3347,8 +3312,19 @@ class TextField extends InteractiveObject
 		{
 			__updateLayout();
 
-			var position = if (__lineSelection) __getPositionByIdentifier(mouseX + scrollH, mouseY,
-				true) else if (__wordSelection) __getPositionByIdentifier(mouseX + scrollH, mouseY, false) else __getPosition(mouseX + scrollH, mouseY);
+			var position:Int;
+			if (__lineSelection)
+			{
+				position = __getPositionByIdentifier(mouseX + scrollH, mouseY, true);
+			}
+			else if (__wordSelection)
+			{
+				position = __getPositionByIdentifier(mouseX + scrollH, mouseY, false);
+			}
+			else
+			{
+				position = __getPosition(mouseX + scrollH, mouseY);
+			}
 
 			if (position != __caretIndex)
 			{
@@ -3387,7 +3363,7 @@ class TextField extends InteractiveObject
 
 		stage.removeEventListener(Event.ENTER_FRAME, this_onEnterFrame);
 		stage.removeEventListener(MouseEvent.MOUSE_MOVE, stage_onMouseMove);
-		stage.removeEventListener(MouseEvent.MOUSE_UP, stage_onMouseUp);
+		stage.removeEventListener(MouseEvent.MOUSE_UP, stage_onMouseUp, true);
 
 		if (this.stage != stage) return;
 
@@ -3396,18 +3372,26 @@ class TextField extends InteractiveObject
 			__getWorldTransform();
 			__updateLayout();
 
-			var upPos:Int = if (__lineSelection) __getPositionByIdentifier(mouseX + scrollH, mouseY,
-				true) else if (__wordSelection) __getPositionByIdentifier(mouseX + scrollH, mouseY, false) else __getPosition(mouseX + scrollH, mouseY);
-			var leftPos:Int;
-			var rightPos:Int;
+			if (__lineSelection || __wordSelection)
+			{
+				var upPos:Int = 0;
+				if (__lineSelection)
+				{
+					upPos = __getPositionByIdentifier(mouseX + scrollH, mouseY, true);
+				}
+				else if (__wordSelection)
+				{
+					upPos = __getPositionByIdentifier(mouseX + scrollH, mouseY, false);
+				}
+				var leftPos:Int = Std.int(Math.min(__selectionIndex, upPos));
+				var rightPos:Int = Std.int(Math.max(__selectionIndex, upPos));
 
-			leftPos = Std.int(Math.min(__selectionIndex, upPos));
-			rightPos = Std.int(Math.max(__selectionIndex, upPos));
+				__selectionIndex = leftPos;
+				__caretIndex = rightPos;
+			}
 
-			__selectionIndex = leftPos;
-			__caretIndex = rightPos;
-
-			__wordSelection = __lineSelection = false;
+			__wordSelection = false;
+			__lineSelection = false;
 
 			if (__inputEnabled)
 			{
@@ -3489,22 +3473,22 @@ class TextField extends InteractiveObject
 		if (__lineSelection)
 		{
 			var prevCaretIndex = __caretIndex;
-			__caretIndex = __getPositionByIdentifier(event.stageX + scrollH, event.stageY, true);
+			__caretIndex = __getPositionByIdentifier(mouseX + scrollH, mouseY, true);
 			__selectionIndex = __getOppositeIdentifierBound(prevCaretIndex, true);
 			setSelection(__caretIndex, __selectionIndex);
 		}
 		else if (__wordSelection)
 		{
 			var prevCaretIndex = __caretIndex;
-			__caretIndex = __getPositionByIdentifier(event.stageX + scrollH, event.stageY, false);
+			__caretIndex = __getPositionByIdentifier(mouseX + scrollH, mouseY, false);
 			__selectionIndex = __getOppositeIdentifierBound(prevCaretIndex, false);
 			__specialSelectionInitialIndex = prevCaretIndex;
 			setSelection(__caretIndex, __selectionIndex);
 		}
 		else
 		{
-			__caretIndex = __getPosition(mouseX + scrollH, mouseY);
-			__selectionIndex = __caretIndex;
+		__caretIndex = __getPosition(mouseX + scrollH, mouseY);
+		__selectionIndex = __caretIndex;
 			setSelection(__caretIndex, __selectionIndex);
 		}
 
@@ -3526,7 +3510,11 @@ class TextField extends InteractiveObject
 		stage.addEventListener(Event.ENTER_FRAME, this_onEnterFrame);
 		#end
 		stage.addEventListener(MouseEvent.MOUSE_MOVE, stage_onMouseMove);
-		stage.addEventListener(MouseEvent.MOUSE_UP, stage_onMouseUp);
+		// use capture phase so that other mouseUp listeners may call
+		// stopImmediatePropagation() without affecting this listener.
+		// prevents an issue where the selection continues to follow mouseMove
+		// events after mouseUp.
+		stage.addEventListener(MouseEvent.MOUSE_UP, stage_onMouseUp, true);
 	}
 
 	@:noCompletion private function this_onMouseWheel(event:MouseEvent):Void
@@ -3537,11 +3525,68 @@ class TextField extends InteractiveObject
 		}
 	}
 
+	@:noCompletion private function this_onDoubleClick(event:MouseEvent):Void
+	{
+		if (selectable)
+		{
+			__updateLayout();
+
+			var delimiters:Array<String> = ['\n', '.', '!', '?', ',', ' ', ';', ':', '(', ')', '-', '_', '/'];
+
+			var txtStr:String = __text;
+			var leftPos:Int = -1;
+			var rightPos:Int = txtStr.length;
+			var pos:Int = 0;
+			var startPos:Int = Std.int(Math.max(__caretIndex, 1));
+			if (txtStr.length > 0 && __caretIndex >= 0 && rightPos >= __caretIndex)
+			{
+				for (c in delimiters)
+				{
+					pos = txtStr.lastIndexOf(c, startPos - 1);
+					if (pos > leftPos) leftPos = pos + 1;
+
+					pos = txtStr.indexOf(c, startPos);
+					if (pos < rightPos && pos != -1) rightPos = pos;
+				}
+
+				if (leftPos != rightPos)
+				{
+					setSelection(leftPos, rightPos);
+
+					var setDirty:Bool = true;
+					#if openfl_html5
+					if (DisplayObject.__supportDOM)
+					{
+						if (__renderedOnCanvasWhileOnDOM)
+						{
+							__forceCachedBitmapUpdate = true;
+						}
+						setDirty = false;
+					}
+					#end
+					if (setDirty)
+					{
+						__dirty = true;
+						__setRenderDirty();
+					}
+				}
+			}
+		}
+	}
+
 	#if lime
 	@:noCompletion private function window_onKeyDown(key:KeyCode, modifier:KeyModifier):Void
 	{
 		inline function isModifierPressed()
-			return #if mac modifier.metaKey #elseif js(modifier.metaKey || modifier.ctrlKey) #else (modifier.ctrlKey && !modifier.altKey) #end;
+		{
+			#if (mac || ios || tvos)
+			return modifier.metaKey;
+			#elseif js
+			return modifier.metaKey || modifier.ctrlKey;
+			#else
+			return modifier.ctrlKey && !modifier.altKey;
+			#end
+		}
 
 		switch (key)
 		{
@@ -3556,7 +3601,19 @@ class TextField extends InteractiveObject
 					{
 						__replaceSelectedText("\n", true);
 
-						dispatchEvent(new Event(Event.CHANGE, true));
+						#if openfl_pool_events
+						var changeEvent = Event.__pool.get();
+						changeEvent.type = Event.CHANGE;
+						changeEvent.bubbles = true;
+						#else
+						var changeEvent = new Event(Event.CHANGE, true);
+						#end
+
+						dispatchEvent(changeEvent);
+
+						#if openfl_pool_events
+						Event.__pool.release(changeEvent);
+						#end
 					}
 				}
 				else
@@ -3576,7 +3633,19 @@ class TextField extends InteractiveObject
 					replaceSelectedText("");
 					__selectionIndex = __caretIndex;
 
-					dispatchEvent(new Event(Event.CHANGE, true));
+					#if openfl_pool_events
+					var changeEvent = Event.__pool.get();
+					changeEvent.type = Event.CHANGE;
+					changeEvent.bubbles = true;
+					#else
+					var changeEvent = new Event(Event.CHANGE, true);
+					#end
+
+					dispatchEvent(changeEvent);
+
+					#if openfl_pool_events
+					Event.__pool.release(changeEvent);
+					#end
 				}
 				else
 				{
@@ -3595,7 +3664,19 @@ class TextField extends InteractiveObject
 					replaceSelectedText("");
 					__selectionIndex = __caretIndex;
 
-					dispatchEvent(new Event(Event.CHANGE, true));
+					#if openfl_pool_events
+					var changeEvent = Event.__pool.get();
+					changeEvent.type = Event.CHANGE;
+					changeEvent.bubbles = true;
+					#else
+					var changeEvent = new Event(Event.CHANGE, true);
+					#end
+
+					dispatchEvent(changeEvent);
+
+					#if openfl_pool_events
+					Event.__pool.release(changeEvent);
+					#end
 				}
 				else
 				{
@@ -3725,7 +3806,20 @@ class TextField extends InteractiveObject
 						Clipboard.text = __text.substring(__caretIndex, __selectionIndex);
 
 						replaceSelectedText("");
-						dispatchEvent(new Event(Event.CHANGE, true));
+
+						#if openfl_pool_events
+						var changeEvent = Event.__pool.get();
+						changeEvent.type = Event.CHANGE;
+						changeEvent.bubbles = true;
+						#else
+						var changeEvent = new Event(Event.CHANGE, true);
+						#end
+
+						dispatchEvent(changeEvent);
+
+						#if openfl_pool_events
+						Event.__pool.release(changeEvent);
+						#end
 					}
 				}
 				#end
@@ -3733,19 +3827,32 @@ class TextField extends InteractiveObject
 			#if !js
 			case V:
 				#if lime
-				if (#if mac modifier.metaKey #else modifier.ctrlKey && !modifier.altKey #end)
+				if (isModifierPressed())
 				{
-					if (Clipboard.text != null)
+					var clipboardText = Clipboard.text;
+					if (clipboardText != null)
 					{
-						var te = new TextEvent(TextEvent.TEXT_INPUT, true, true, Clipboard.text);
+						var te = new TextEvent(TextEvent.TEXT_INPUT, true, true, clipboardText);
 
 						dispatchEvent(te);
 
 						if (!te.isDefaultPrevented())
 						{
-							__replaceSelectedText(Clipboard.text, true);
+							__replaceSelectedText(clipboardText, true);
 
-							dispatchEvent(new Event(Event.CHANGE, true));
+							#if openfl_pool_events
+							var changeEvent = Event.__pool.get();
+							changeEvent.type = Event.CHANGE;
+							changeEvent.bubbles = true;
+							#else
+							var changeEvent = new Event(Event.CHANGE, true);
+							#end
+
+							dispatchEvent(changeEvent);
+
+							#if openfl_pool_events
+							Event.__pool.release(changeEvent);
+							#end
 						}
 					}
 				}
@@ -3773,9 +3880,18 @@ class TextField extends InteractiveObject
 		__replaceSelectedText(value, true);
 
 		// TODO: Dispatch change if at max chars?
-		dispatchEvent(new Event(Event.CHANGE, true));
+		#if openfl_pool_events
+		var changeEvent = Event.__pool.get();
+		changeEvent.type = Event.CHANGE;
+		changeEvent.bubbles = true;
+		#else
+		var changeEvent = new Event(Event.CHANGE, true);
+		#end
+
+		dispatchEvent(changeEvent);
+
+		#if openfl_pool_events
+		Event.__pool.release(changeEvent);
+		#end
 	}
 }
-#else
-typedef TextField = flash.text.TextField;
-#end

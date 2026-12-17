@@ -1,6 +1,5 @@
 package openfl.filters;
 
-#if !flash
 import openfl.display.BitmapData;
 import openfl.display.DisplayObjectRenderer;
 import openfl.display.Shader;
@@ -14,6 +13,7 @@ import openfl.display.Shader;
 	objects that inherit from the DisplayObject class), such as MovieClip,
 	SimpleButton, TextField, and Video objects, as well as to BitmapData
 	objects.
+
 	To create a convolution filter, use the syntax `new ConvolutionFilter()`.
 	The use of filters depends on the object to which you apply the filter:
 
@@ -38,14 +38,13 @@ import openfl.display.Shader;
 	limitation is 2,880 pixels in height and 2,880 pixels in width. For
 	example, if you zoom in on a large movie clip with a filter applied, the
 	filter is turned off if the resulting image exceeds maximum dimensions.
+
+	@see `openfl.display.DisplayObject.filters`
+	@see `openfl.display.BitmapData.applyFilter`
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 class ConvolutionFilter extends BitmapFilter
 {
-	@:noCompletion private static var __convolutionShader:ConvolutionShader = new ConvolutionShader();
+	@:noCompletion private var __convolutionShader:ConvolutionShader = new ConvolutionShader();
 
 	/**
 		The alpha transparency value of the substitute color. Valid values are
@@ -167,18 +166,6 @@ class ConvolutionFilter extends BitmapFilter
 
 	@:noCompletion private var __matrix:Array<Float>;
 
-	#if openfljs
-	@:noCompletion private static function __init__()
-	{
-		untyped Object.defineProperties(ConvolutionFilter.prototype, {
-			"matrix": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_matrix (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_matrix (v); }")
-			},
-		});
-	}
-	#end
-
 	/**
 		Initializes a ConvolutionFilter instance with the specified
 		parameters.
@@ -269,15 +256,10 @@ class ConvolutionFilter extends BitmapFilter
 	}
 }
 
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 private class ConvolutionShader extends BitmapFilterShader
 {
-	@:glFragmentSource("varying vec2 vBlurCoords[9];
-
-		uniform sampler2D openfl_Texture;
+	@:glFragmentSource("#pragma header
+		varying vec2 vBlurCoords[9];
 
 		uniform float uBias;
 		uniform mat3 uConvoMatrix;
@@ -318,13 +300,8 @@ private class ConvolutionShader extends BitmapFilterShader
 			gl_FragColor = c;
 
 		}")
-	@:glVertexSource("attribute vec4 openfl_Position;
-		attribute vec2 openfl_TextureCoord;
-
+	@:glVertexSource("#pragma header
 		varying vec2 vBlurCoords[9];
-
-		uniform mat4 openfl_Matrix;
-		uniform vec2 openfl_TextureSize;
 
 		void main(void) {
 
@@ -357,6 +334,3 @@ private class ConvolutionShader extends BitmapFilterShader
 		#end
 	}
 }
-#else
-typedef ConvolutionFilter = flash.filters.ConvolutionFilter;
-#end

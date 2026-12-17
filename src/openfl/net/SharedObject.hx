@@ -1,6 +1,5 @@
 package openfl.net;
 
-#if !flash
 import haxe.io.Bytes;
 import haxe.io.Path;
 import haxe.Serializer;
@@ -80,7 +79,7 @@ import sys.FileSystem;
 	available to individual domains or to all domains. When users decrease the
 	amount of disk space available, some local shared objects may be deleted.
 	Flash Player users also have privacy controls that can prevent third-party
-	domains(domains other than the domain in the current browser address bar)
+	domains (domains other than the domain in the current browser address bar)
 	from reading or writing local shared objects.
 
 	**Note**: SWF files that are stored and run on a local computer, not
@@ -93,11 +92,11 @@ import sys.FileSystem;
 	space and to user privacy controls. Perform these checks when you call
 	`getLocal()` and `flush()`:
 
-	* `SharedObject.getLocal()`  -  Flash Player throws an
+	* `SharedObject.getLocal()` — Flash Player throws an
 	exception when a call to this method fails, such as when the user has
 	disabled third-party shared objects and the domain of your SWF file does
 	not match the domain in the browser address bar.
-	* `SharedObject.flush()`  -  Flash Player throws an
+	* `SharedObject.flush()` — Flash Player throws an
 	exception when a call to this method fails. It returns
 	`SharedObjectFlushStatus.FLUSHED` when it succeeds. It returns
 	`SharedObjectFlushStatus.PENDING` when additional storage space
@@ -110,7 +109,7 @@ import sys.FileSystem;
 
 	If your SWF file attempts to create or modify local shared objects, make
 	sure that your SWF file is at least 215 pixels wide and at least 138 pixels
-	high(the minimum dimensions for displaying the dialog box that prompts
+	high (the minimum dimensions for displaying the dialog box that prompts
 	users to increase their local shared object storage limit). If your SWF
 	file is smaller than these dimensions and an increase in the storage limit
 	is required, `SharedObject.flush()` fails, returning
@@ -157,10 +156,6 @@ import sys.FileSystem;
 	@event sync       Dispatched when a remote shared object has been updated
 					  by the server.
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 class SharedObject extends EventDispatcher
 {
 	/**
@@ -206,7 +201,7 @@ class SharedObject extends EventDispatcher
 	/**
 		The collection of attributes assigned to the `data` property of
 		the object; these attributes can be shared and stored. Each attribute can
-		be an object of any ActionScript or JavaScript type  -  Array, Number,
+		be an object of any ActionScript or JavaScript type — Array, Number,
 		Boolean, ByteArray, XML, and so on. For example, the following lines
 		assign values to various aspects of a shared object:
 
@@ -291,15 +286,6 @@ class SharedObject extends EventDispatcher
 
 	@:noCompletion private var __localPath:String;
 	@:noCompletion private var __name:String;
-
-	#if openfljs
-	@:noCompletion private static function __init__()
-	{
-		untyped global.Object.defineProperty(SharedObject.prototype, "size", {
-			get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_size (); }")
-		});
-	}
-	#end
 
 	@:noCompletion private function new()
 	{
@@ -398,7 +384,7 @@ class SharedObject extends EventDispatcher
 	/**
 		Immediately writes a locally persistent shared object to a local file. If
 		you don't use this method, Flash Player writes the shared object to a file
-		when the shared object session ends  -  that is, when the SWF file is
+		when the shared object session ends — that is, when the SWF file is
 		closed, when the shared object is garbage-collected because it no longer
 		has any references to it, or when you call
 		`SharedObject.clear()` or `SharedObject.close()`.
@@ -511,7 +497,7 @@ class SharedObject extends EventDispatcher
 		this domain, the object is not saved locally, even if a value for
 		`localPath` is specified. The exception to this rule is local
 		content. Local content can always write shared objects from third-party
-		domains(domains other than the domain in the current browser address bar)
+		domains (domains other than the domain in the current browser address bar)
 		to disk, even if writing of third-party shared objects to disk is
 		disallowed.
 
@@ -632,7 +618,7 @@ class SharedObject extends EventDispatcher
 		@throws Error Flash Player cannot create the shared object for whatever
 					  reason. This error might occur is if persistent shared
 					  object creation and storage by third-party Flash content is
-					  prohibited(does not apply to local content). Users can
+					  prohibited (does not apply to local content). Users can
 					  prohibit third-party persistent shared objects on the Global
 					  Storage Settings panel of the Settings Manager, located at
 					  [http://www.adobe.com/support/documentation/en/flashplayer/help/settings_manager03.html](http://www.adobe.com/support/documentation/en/flashplayer/help/settings_manager03.html).
@@ -1022,6 +1008,3 @@ class SharedObject extends EventDispatcher
 		}
 	}
 }
-#else
-typedef SharedObject = flash.net.SharedObject;
-#end

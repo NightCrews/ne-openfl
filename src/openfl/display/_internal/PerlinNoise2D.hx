@@ -1,6 +1,5 @@
 package openfl.display._internal;
 
-#if !flash
 /**
 
 	Inspired by Stefan Gustavson, Linköping University, Sweden
@@ -10,15 +9,23 @@ package openfl.display._internal;
 import openfl.display.BitmapDataChannel;
 import openfl.display.BitmapData;
 
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @SuppressWarnings("checkstyle:FieldDocComment")
 class PerlinNoise2D extends AbstractNoise
 {
 	private static var grad3:Array<Array<Int>> = [
-		[1, 1, 0], [-1, 1, 0], [1, -1, 0], [-1, -1, 0], [1, 0, 1], [-1, 0, 1], [1, 0, -1], [-1, 0, -1], [0, 1, 1], [0, -1, 1], [0, 1, -1], [0, -1, -1]];
+		[1, 1, 0],
+		[-1, 1, 0],
+		[1, -1, 0],
+		[-1, -1, 0],
+		[1, 0, 1],
+		[-1, 0, 1],
+		[1, 0, -1],
+		[-1, 0, -1],
+		[0, 1, 1],
+		[0, -1, 1],
+		[0, 1, -1],
+		[0, -1, -1]
+	];
 	@SuppressWarnings("checkstyle:ConstantName")
 	private static var P:Array<Int> = [
 		151, 160, 137, 91, 90, 15, 131, 13, 201, 95, 96, 53, 194, 233, 7, 225, 140, 36, 103, 30, 69, 142, 8, 99, 37, 240, 21, 10, 23, 190, 6, 148, 247, 120,
@@ -224,4 +231,3 @@ class PerlinNoise2D extends AbstractNoise
 		return nxyz;
 	}
 }
-#end

@@ -1,6 +1,5 @@
 package openfl.display;
 
-#if !flash
 import openfl.display._internal.IBitmapDrawableType;
 import openfl.display._internal.PerlinNoise;
 import openfl.display3D._internal.GLFramebuffer;
@@ -10,6 +9,7 @@ import openfl.display3D.Context3DClearMask;
 import openfl.display3D.Context3D;
 import openfl.display3D.IndexBuffer3D;
 import openfl.display3D.VertexBuffer3D;
+import openfl.display.Graphics;
 import openfl.errors.Error;
 import openfl.filters.BitmapFilter;
 import openfl.geom.ColorTransform;
@@ -112,10 +112,6 @@ import openfl.display._internal.stats.DrawCallContext;
 	@see `openfl.display.Graphics.beginBitmapFill()`
 	@see `openfl.display.Graphics.lineBitmapStyle()`
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @:access(lime.graphics.opengl.GL)
 @:access(lime.graphics.Image)
 @:access(lime.graphics.ImageBuffer)
@@ -123,7 +119,6 @@ import openfl.display._internal.stats.DrawCallContext;
 @:access(openfl.display3D.textures.TextureBase)
 @:access(openfl.display3D.Context3D)
 @:access(openfl.display.DisplayObject)
-@:access(openfl.display.DisplayObjectShader)
 @:access(openfl.display.Graphics)
 @:access(openfl.display.Shader)
 @:access(openfl.filters.BitmapFilter)
@@ -131,18 +126,16 @@ import openfl.display._internal.stats.DrawCallContext;
 @:access(openfl.geom.Matrix)
 @:access(openfl.geom.Point)
 @:access(openfl.geom.Rectangle)
-#if !openfl_debug
-@:fileXml('tags="haxe,release"') @:noDebug
-#end
 @:autoBuild(openfl.utils._internal.AssetsMacro.embedBitmap())
 class BitmapData implements IBitmapDrawable
 {
 	@:noCompletion private static inline var VERTEX_BUFFER_STRIDE:Int = 14;
-	@:noCompletion private static var __supportsBGRA:Null<Bool> = null;
-	@:noCompletion private static var __textureFormat:Int;
-	@:noCompletion private static var __textureInternalFormat:Int;
 	#if lime
 	@:noCompletion private static var __tempVector:Vector2 = new Vector2();
+	@:noCompletion private static var __fillRectRectangle:Rectangle = new Rectangle();
+	#if (cpp && lime_cffi && !macro && sys)
+	@:noCompletion private static var __imageAssetCache:Image = new Image(new ImageBuffer(new UInt8Array(haxe.io.Bytes.alloc(0))));
+	#end
 	#end
 
 	/**
@@ -157,8 +150,6 @@ class BitmapData implements IBitmapDrawable
 	**/
 	@SuppressWarnings("checkstyle:Dynamic")
 	public var image(default, null):#if lime Image #else Dynamic #end;
-
-	// #if !flash_doc_gen
 
 	/**
 		Defines whether the bitmap image is readable. Hardware-only bitmap images
@@ -175,8 +166,6 @@ class BitmapData implements IBitmapDrawable
 		will need to be recreated if the current hardware rendering context is lost.
 	**/
 	@:beta public var readable(default, null):Bool;
-
-	// #end
 
 	/**
 		The rectangle that defines the size and location of the bitmap image. The
@@ -223,7 +212,7 @@ class BitmapData implements IBitmapDrawable
 	@:noCompletion private var __textureHeight:Int;
 	@:noCompletion private var __textureVersion:Int;
 	@:noCompletion private var __textureWidth:Int;
-	@:noCompletion private var __textureShared:Bool = true;
+	@:noCompletion private var __textureShared:Bool;
 	@:noCompletion private var __transform:Matrix;
 	@:noCompletion private var __uvRect:Rectangle;
 	@:noCompletion private var __vertexBuffer:VertexBuffer3D;
@@ -237,6 +226,8 @@ class BitmapData implements IBitmapDrawable
 	@:noCompletion private var __worldAlpha:Float;
 	@:noCompletion private var __worldColorTransform:ColorTransform;
 	@:noCompletion private var __worldTransform:Matrix;
+	@:noCompletion private var __asset:Bool;
+	@:noCompletion private var __renderer:OpenGLRenderer;
 
 	/**
 		Creates a BitmapData object with a specified width and height. If you specify a value for
@@ -259,7 +250,7 @@ class BitmapData implements IBitmapDrawable
 
 		this.transparent = transparent;
 
-		#if (neko || (js && html5))
+		#if (js && html5)
 		width = width == null ? 0 : width;
 		height = height == null ? 0 : height;
 		#end
@@ -293,7 +284,7 @@ class BitmapData implements IBitmapDrawable
 			#if lime
 			#if sys
 			var buffer = new ImageBuffer(new UInt8Array(width * height * 4), width, height);
-			buffer.format = BGRA32;
+			buffer.format = TextureBase.__supportsBGRA ? BGRA32 : RGBA32;
 			buffer.premultiplied = true;
 
 			image = new Image(buffer, 0, 0, width, height);
@@ -332,6 +323,7 @@ class BitmapData implements IBitmapDrawable
 		__worldTransform = new Matrix();
 		__worldColorTransform = new ColorTransform();
 		__renderable = true;
+		__asset = false;
 	}
 
 	/**
@@ -341,13 +333,13 @@ class BitmapData implements IBitmapDrawable
 		destination rectangle that is affected by an input source rectangle.
 
 		After a filter is applied, the resulting image can be larger than the input image.
-		For example, if you use a BlurFilter class to blur a source rectangle of(50,50,100,100)
-		and a destination point of(10,10), the area that changes in the destination image is
-		larger than(10,10,60,60) because of the blurring. This happens internally during the
+		For example, if you use a BlurFilter class to blur a source rectangle of (50,50,100,100)
+		and a destination point of (10,10), the area that changes in the destination image is
+		larger than (10,10,60,60) because of the blurring. This happens internally during the
 		applyFilter() call.
 
 		If the `sourceRect` parameter of the sourceBitmapData parameter is an
-		interior region, such as(50,50,100,100) in a 200 x 200 image, the filter uses the source
+		interior region, such as (50,50,100,100) in a 200 x 200 image, the filter uses the source
 		pixels outside the `sourceRect` parameter to generate the destination rectangle.
 
 		If the BitmapData object and the object specified as the `sourceBitmapData`
@@ -361,8 +353,7 @@ class BitmapData implements IBitmapDrawable
 	**/
 	public function applyFilter(sourceBitmapData:BitmapData, sourceRect:Rectangle, destPoint:Point, filter:BitmapFilter):Void
 	{
-		if (!readable || sourceBitmapData == null || !sourceBitmapData.readable)
-			return;
+		if (!readable || sourceBitmapData == null || !sourceBitmapData.readable) return;
 
 		// TODO: Ways to optimize this?
 
@@ -461,8 +452,7 @@ class BitmapData implements IBitmapDrawable
 	**/
 	public function colorTransform(rect:Rectangle, colorTransform:ColorTransform):Void
 	{
-		if (!readable)
-			return;
+		if (!readable) return;
 
 		#if lime
 		image.colorTransform(rect.__toLimeRectangle(), colorTransform.__toLimeColorMatrix());
@@ -547,12 +537,9 @@ class BitmapData implements IBitmapDrawable
 					var g = pixel.g - otherPixel.g;
 					var b = pixel.b - otherPixel.b;
 
-					if (r < 0)
-						r *= -1;
-					if (g < 0)
-						g *= -1;
-					if (b < 0)
-						b *= -1;
+					if (r < 0) r *= -1;
+					if (g < 0) g *= -1;
+					if (b < 0) b *= -1;
 
 					if (r == 0 && g == 0 && b == 0)
 					{
@@ -649,8 +636,7 @@ class BitmapData implements IBitmapDrawable
 	public function copyChannel(sourceBitmapData:BitmapData, sourceRect:Rectangle, destPoint:Point, sourceChannel:BitmapDataChannel,
 			destChannel:BitmapDataChannel):Void
 	{
-		if (!readable)
-			return;
+		if (!readable) return;
 
 		#if lime
 		var sourceChannel = switch (sourceChannel)
@@ -719,8 +705,7 @@ class BitmapData implements IBitmapDrawable
 	public function copyPixels(sourceBitmapData:BitmapData, sourceRect:Rectangle, destPoint:Point, alphaBitmapData:BitmapData = null, alphaPoint:Point = null,
 			mergeAlpha:Bool = false):Void
 	{
-		if (!readable || sourceBitmapData == null)
-			return;
+		if (!readable || sourceBitmapData == null) return;
 
 		#if lime
 		if (alphaPoint != null)
@@ -745,18 +730,44 @@ class BitmapData implements IBitmapDrawable
 
 
 		`BitmapData.dispose()` releases the memory occupied by the
-		actual bitmap data, immediately(a bitmap can consume up to 64 MB of
+		actual bitmap data, immediately (a bitmap can consume up to 64 MB of
 		memory). After using `BitmapData.dispose()`, the BitmapData
 		object is no longer usable and an exception may be thrown if
 		you call functions on the BitmapData object. However,
 		`BitmapData.dispose()` does not garbage collect the BitmapData
-		object(approximately 128 bytes); the memory occupied by the actual
+		object (approximately 128 bytes); the memory occupied by the actual
 		BitmapData object is released at the time the BitmapData object is
 		collected by the garbage collector.
 
 	**/
 	public function dispose():Void
 	{
+		#if (js && html5)
+		// if this BitmapData was created with Assets.getBitmapData(), then
+		// don't destroy the underlying image buffer.
+		// on html5, images are loaded asynchronously, and cloning is too
+		// expensive, so Lime's asset manager reuses the same Image instance
+		// every time that you call Assets.getImage() with the same asset ID.
+		if (image != null && image.type == CANVAS && !__asset)
+		{
+			var canvas = image.buffer.__srcCanvas;
+			var context = image.buffer.__srcContext;
+
+			if (canvas != null)
+			{
+				canvas.width = 0;
+				canvas.height = 0;
+				canvas = null;
+			}
+
+			if (context != null)
+			{
+				context.clearRect(0, 0, 0, 0);
+				context = null;
+			}
+		}
+		#end
+
 		image = null;
 
 		width = 0;
@@ -819,12 +830,13 @@ class BitmapData implements IBitmapDrawable
 	}
 
 	/**
-		Draws the `source` display object onto the bitmap image, using
-		the OpenFL software renderer. You can specify `matrix`,
+		Draws the `source` display object onto the bitmap image. If the bitmap
+		image is readable, the OpenFL software renderer is used; otherwise,
+		the hardware renderer is used. You can specify `matrix`,
 		`colorTransform`, `blendMode`, and a destination
 		`clipRect` parameter to control how the rendering performs.
 		Optionally, you can specify whether the bitmap should be smoothed when
-		scaled(this works only if the source object is a BitmapData object).
+		scaled (this works only if the source object is a BitmapData object).
 
 		The source display object does not use any of its applied
 		transformations for this call. It is treated as it exists in the library
@@ -897,12 +909,11 @@ class BitmapData implements IBitmapDrawable
 	public function draw(source:IBitmapDrawable, matrix:Matrix = null, colorTransform:ColorTransform = null, blendMode:BlendMode = null,
 			clipRect:Rectangle = null, smoothing:Bool = false):Void
 	{
-		if (source == null)
-			return;
+		if (source == null) return;
 
 		var wasVisible = true;
 		var sourceAsDisplayObject:DisplayObject = null;
-		if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (source, DisplayObject))
+		if (Std.isOfType(source, DisplayObject))
 		{
 			sourceAsDisplayObject = cast(source, DisplayObject);
 			if (!sourceAsDisplayObject.visible)
@@ -922,6 +933,11 @@ class BitmapData implements IBitmapDrawable
 		if (matrix != null)
 		{
 			transform.concat(matrix);
+		}
+
+		if (sourceAsDisplayObject != null && sourceAsDisplayObject.__scrollRect != null)
+		{
+			transform.translate(-sourceAsDisplayObject.__scrollRect.x, -sourceAsDisplayObject.__scrollRect.y);
 		}
 
 		var clipMatrix:Matrix = null;
@@ -950,27 +966,35 @@ class BitmapData implements IBitmapDrawable
 				_colorTransform.__combine(colorTransform);
 			}
 
-			var renderer = new OpenGLRenderer(Lib.current.stage.context3D, this);
-			renderer.__allowSmoothing = smoothing;
-			renderer.__pixelRatio = #if openfl_disable_hdpi 1 #else Lib.current.stage.window.scale #end;
-			renderer.__overrideBlendMode = blendMode;
+			if (__renderer == null)
+			{
+				__renderer = new OpenGLRenderer(Lib.current.stage.context3D, this);
+			}
+			else
+			{
+				@:privateAccess __renderer.__cleanup();
+				__renderer.setShader(@:privateAccess __renderer.__defaultShader);
+			}
+			__renderer.__allowSmoothing = smoothing;
+			__renderer.__pixelRatio = #if openfl_disable_hdpi 1 #else Lib.current.stage.window.scale #end;
+			__renderer.__overrideBlendMode = blendMode;
 
-			renderer.__worldTransform = transform;
-			renderer.__worldAlpha = 1 / source.__worldAlpha;
-			renderer.__worldColorTransform = _colorTransform;
+			__renderer.__worldTransform = transform;
+			__renderer.__worldAlpha = 1 / source.__worldAlpha;
+			__renderer.__worldColorTransform = _colorTransform;
 
-			renderer.__resize(width, height);
+			__renderer.__resize(width, height);
 
 			if (clipRect != null)
 			{
-				renderer.__pushMaskRect(clipRect, clipMatrix);
+				__renderer.__pushMaskRect(clipRect, clipMatrix);
 			}
 
-			__drawGL(source, renderer);
+			__drawGL(source, __renderer);
 
 			if (clipRect != null)
 			{
-				renderer.__popMaskRect();
+				__renderer.__popMaskRect();
 				Matrix.__pool.release(clipMatrix);
 			}
 		}
@@ -1171,10 +1195,8 @@ class BitmapData implements IBitmapDrawable
 	public function encode(rect:Rectangle, compressor:Object, byteArray:ByteArray = null):ByteArray
 	{
 		#if lime
-		if (!readable || rect == null)
-			return byteArray = null;
-		if (byteArray == null)
-			byteArray = new ByteArray();
+		if (!readable || rect == null) return byteArray = null;
+		if (byteArray == null) byteArray = new ByteArray();
 
 		var image = this.image;
 
@@ -1235,8 +1257,7 @@ class BitmapData implements IBitmapDrawable
 	public function floodFill(x:Int, y:Int, color:Int):Void
 	{
 		#if lime
-		if (!readable)
-			return;
+		if (!readable) return;
 		image.floodFill(x, y, color, ARGB32);
 		#end
 	}
@@ -1249,21 +1270,24 @@ class BitmapData implements IBitmapDrawable
 		format, such as PNG or JPG. To use raw ARGB pixel data, call
 		`setPixels` or `setVector` instead.
 
+		When creating BitmapData asynchronously with this method with true in `hardware`
+		parameter, it will always return `null`.
+
 		HTML5 and Flash do not support creating BitmapData synchronously, so these targets
 		always return `null`. Other targets will return `null` if decoding was unsuccessful.
 
 		@param	base64	Base64-encoded data
 		@param	type	The MIME-type for the encoded data ("image/jpeg", etc)
+		@param	hardware	Should it be a hardware-only BItmapData object.
 		@returns	A new BitmapData if successful, or `null` if unsuccessful
 	**/
-	public static function fromBase64(base64:String, type:String):BitmapData
+	public static function fromBase64(base64:String, type:String, hardware:Bool = false):BitmapData
 	{
 		#if (js && html5)
 		return null;
 		#else
 		var bitmapData = new BitmapData(0, 0, true, 0);
-		bitmapData.__fromBase64(base64, type);
-		return bitmapData;
+		return bitmapData.__fromBase64(base64, type, hardware) ? bitmapData : null;
 		#end
 	}
 	#end
@@ -1276,6 +1300,9 @@ class BitmapData implements IBitmapDrawable
 		supported bitmap file format, such as PNG or JPG. To use raw ARGB pixel
 		data, call `setPixels` or `setVector` instead.
 
+		When creating BitmapData asynchronously with this method with true in `hardware`
+		parameter, it will always return `null`.
+
 		HTML5 and Flash do not support creating BitmapData synchronously, so these targets
 		always return `null`. Other targets will return `null` if decoding was unsuccessful.
 
@@ -1284,16 +1311,16 @@ class BitmapData implements IBitmapDrawable
 
 		@param	bytes	A haxe.io.Bytes or openfl.utils.ByteArray instance
 		@param	rawAlpha	An optional byte array with alpha data
+		@param	hardware	Should it be a hardware-only BItmapData object.
 		@returns	A new BitmapData if successful, or `null` if unsuccessful
 	**/
-	public static function fromBytes(bytes:ByteArray, rawAlpha:ByteArray = null):BitmapData
+	public static function fromBytes(bytes:ByteArray, rawAlpha:ByteArray = null, hardware:Bool = false):BitmapData
 	{
 		#if (js && html5)
 		return null;
 		#else
 		var bitmapData = new BitmapData(0, 0, true, 0);
-		bitmapData.__fromBytes(bytes, rawAlpha);
-		return bitmapData;
+		return bitmapData.__fromBytes(bytes, rawAlpha, hardware) ? bitmapData : null;
 		#end
 	}
 	#end
@@ -1311,8 +1338,7 @@ class BitmapData implements IBitmapDrawable
 	**/
 	public static function fromCanvas(canvas:CanvasElement, transparent:Bool = true):BitmapData
 	{
-		if (canvas == null)
-			return null;
+		if (canvas == null) return null;
 
 		var bitmapData = new BitmapData(0, 0, transparent, 0);
 		bitmapData.__fromImage(Image.fromCanvas(canvas));
@@ -1326,23 +1352,26 @@ class BitmapData implements IBitmapDrawable
 		Creates a new BitmapData from a file path synchronously. This means that the
 		BitmapData will be returned immediately (if supported).
 
+		When creating BitmapData asynchronously with this method with true in `hardware`
+		parameter, it will always return `null`.
+
 		HTML5 and Flash do not support creating BitmapData synchronously, so these targets
 		always return `null`.
 
 		In order to load files from a remote web address, use the `loadFromFile` method,
 		which supports asynchronous loading.
 
-		@param	path	A local file path containing an image
+		@param	path		A local file path containing an image
+		@param	hardware	Should it be a hardware-only BItmapData object.
 		@returns	A new BitmapData if successful, or `null` if unsuccessful
 	**/
-	public static function fromFile(path:String):BitmapData
+	public static function fromFile(path:String, hardware:Bool = false):BitmapData
 	{
 		#if (js && html5)
 		return null;
 		#else
 		var bitmapData = new BitmapData(0, 0, true, 0);
-		bitmapData.__fromFile(path);
-		return bitmapData.image != null ? bitmapData : null;
+		return bitmapData.__fromFile(path, hardware) ? bitmapData : null;
 		#end
 	}
 	#end
@@ -1359,8 +1388,7 @@ class BitmapData implements IBitmapDrawable
 	**/
 	public static function fromImage(image:Image, transparent:Bool = true):BitmapData
 	{
-		if (image == null || image.buffer == null)
-			return null;
+		if (image == null || image.buffer == null) return null;
 
 		var bitmapData = new BitmapData(0, 0, transparent, 0);
 		bitmapData.__fromImage(image);
@@ -1386,16 +1414,50 @@ class BitmapData implements IBitmapDrawable
 	**/
 	public static function fromTexture(texture:TextureBase, shared:Bool = true):BitmapData
 	{
-		if (texture == null)
-			return null;
+		if (texture == null) return null;
 
-		var bitmapData = new BitmapData(texture.__width, texture.__height, true, 0);
-		bitmapData.readable = false;
+		var bitmapData = new BitmapData(0, 0, true, 0);
 		bitmapData.__texture = texture;
 		bitmapData.__textureContext = texture.__textureContext;
 		bitmapData.__textureShared = shared;
-		bitmapData.__surface = null;
-		bitmapData.image = null;
+		bitmapData.__resize(texture.__width, texture.__height);
+		bitmapData.__isValid = true;
+		return bitmapData;
+	}
+
+	/**
+		**BETA**
+		
+		Creates a new hardware-only BitmapData instance from a Stage3D context.
+		Only purpose is to be only rendered and not be readable.
+
+		This method is not supported by the Flash target.
+
+		@param	context	A Stage3D context
+		@param	width		The width of the bitmap image in pixels.
+		@param	height		The height of the bitmap image in pixels.
+		@param	fillColor	A 32-bit ARGB color value that you use to fill
+							the bitmap image area. The default value is
+							0x00000000 (full transparency).
+		@returns	A new BitmapData if successful, or `null` if unsuccessful
+
+		@see `BitmapData.readable`
+		@since	FunkinCrew's OpenFL
+	**/
+	public static function fromContext(context:Context3D, width:Int, height:Int, fillColor:UInt = 0):BitmapData
+	{
+		if (context == null || context.gl == null) return null;
+
+		if (width > Graphics.maxTextureWidth) width = Graphics.maxTextureWidth;
+		if (height > Graphics.maxTextureHeight) height = Graphics.maxTextureHeight;
+
+		var bitmapData = new BitmapData(0, 0, true, 0);
+		bitmapData.__texture = context.createRectangleTexture(width, height, BGRA, true);
+		bitmapData.__textureContext = bitmapData.__texture.__textureContext;
+		bitmapData.__resize(bitmapData.__texture.__width, bitmapData.__texture.__height);
+		bitmapData.__isValid = true;
+		bitmapData.__fillRect(bitmapData.rect, fillColor, true);
+		bitmapData.readable = false;
 		return bitmapData;
 	}
 
@@ -1457,8 +1519,7 @@ class BitmapData implements IBitmapDrawable
 
 			if (scale9Grid != null)
 			{
-				if (__indexBufferGrid == null)
-					__indexBufferGrid = new Rectangle();
+				if (__indexBufferGrid == null) __indexBufferGrid = new Rectangle();
 				__indexBufferGrid.copyFrom(scale9Grid);
 
 				var centerX = scale9Grid.width;
@@ -1726,8 +1787,7 @@ class BitmapData implements IBitmapDrawable
 
 			if (scale9Grid != null && targetObject != null)
 			{
-				if (__vertexBufferGrid == null)
-					__vertexBufferGrid = new Rectangle();
+				if (__vertexBufferGrid == null) __vertexBufferGrid = new Rectangle();
 				__vertexBufferGrid.copyFrom(scale9Grid);
 
 				__vertexBufferWidth = targetObject.width;
@@ -2095,11 +2155,11 @@ class BitmapData implements IBitmapDrawable
 
 		@param mask      A hexadecimal value, specifying the bits of the ARGB
 						 color to consider. The color value is combined with this
-						 hexadecimal value, by using the `&`(bitwise
+						 hexadecimal value, by using the `&` (bitwise
 						 AND) operator.
 		@param color     A hexadecimal value, specifying the ARGB color to match
-						(if `findColor` is set to `true`)
-						 or _not_ to match(if `findColor` is set
+						 (if `findColor` is set to `true`)
+						 or _not_ to match (if `findColor` is set
 						 to `false`).
 		@param findColor If the value is set to `true`, returns the
 						 bounds of a color value in an image. If the value is set
@@ -2110,14 +2170,12 @@ class BitmapData implements IBitmapDrawable
 	public function getColorBoundsRect(mask:Int, color:Int, findColor:Bool = true):Rectangle
 	{
 		#if lime
-		if (!readable)
-			return new Rectangle(0, 0, width, height);
+		if (!readable) return new Rectangle(0, 0, width, height);
 
 		if (!transparent || ((mask >> 24) & 0xFF) > 0)
 		{
 			var color = (color : ARGB);
-			if (color.a == 0)
-				color = 0;
+			if (color.a == 0) color = 0;
 		}
 
 		var rect = image.getColorBoundsRect(mask, color, findColor, ARGB32);
@@ -2154,8 +2212,7 @@ class BitmapData implements IBitmapDrawable
 	**/
 	public function getPixel(x:Int, y:Int):Int
 	{
-		if (!readable)
-			return 0;
+		if (!readable) return 0;
 		#if lime
 		return image.getPixel(x, y, ARGB32);
 		#else
@@ -2189,8 +2246,7 @@ class BitmapData implements IBitmapDrawable
 	**/
 	public function getPixel32(x:Int, y:Int):Int
 	{
-		if (!readable)
-			return 0;
+		if (!readable) return 0;
 		#if lime
 		return image.getPixel32(x, y, ARGB32);
 		#else
@@ -2210,10 +2266,8 @@ class BitmapData implements IBitmapDrawable
 	public function getPixels(rect:Rectangle):ByteArray
 	{
 		#if lime
-		if (!readable)
-			return null;
-		if (rect == null)
-			rect = this.rect;
+		if (!readable) return null;
+		if (rect == null) rect = this.rect;
 		var byteArray = ByteArray.fromBytes(image.getPixels(rect.__toLimeRectangle(), ARGB32));
 		// TODO: System endian order
 		byteArray.endian = Endian.BIG_ENDIAN;
@@ -2235,14 +2289,7 @@ class BitmapData implements IBitmapDrawable
 	@:dox(hide) public function getSurface():#if lime CairoImageSurface #else Dynamic #end
 	{
 		#if lime
-		if (!readable)
-			return null;
-
-		if (__surface == null)
-		{
-			__surface = CairoImageSurface.fromImage(image);
-		}
-
+		if (__surface == null && image != null) __surface = CairoImageSurface.fromImage(image);
 		return __surface;
 		#else
 		return null;
@@ -2259,8 +2306,7 @@ class BitmapData implements IBitmapDrawable
 	**/
 	@:dox(hide) public function getTexture(context:Context3D):TextureBase
 	{
-		if (!__isValid)
-			return null;
+		if (!__isValid) return null;
 
 		if (__texture == null || __textureContext != context.__context)
 		{
@@ -2318,7 +2364,7 @@ class BitmapData implements IBitmapDrawable
 			__textureHeight = textureImage.buffer.height;
 		}
 
-		if (!readable && image != null)
+		if (!readable && (image != null || __surface != null))
 		{
 			__surface = null;
 			image = null;
@@ -2407,15 +2453,12 @@ class BitmapData implements IBitmapDrawable
 	public function hitTest(firstPoint:Point, firstAlphaThreshold:Int, secondObject:Object, secondBitmapDataPoint:Point = null,
 			secondAlphaThreshold:Int = 1):Bool
 	{
-		if (!readable)
-			return false;
+		if (!readable) return false;
 
-		// #if !openfljs
 		if ((secondObject is Bitmap))
 		{
 			secondObject = cast(secondObject, Bitmap).__bitmapData;
 		}
-		// #end
 
 		if ((secondObject is Point))
 		{
@@ -2618,9 +2661,7 @@ class BitmapData implements IBitmapDrawable
 		Note: This method only provides an optimization on the AIR(Flash) target.
 		For all other targets, this method contains an empty function body.
 	**/
-	public function lock():Void
-	{
-	}
+	public function lock():Void {}
 
 	/**
 		Performs per-channel blending from a source image to a destination image. For
@@ -2663,8 +2704,7 @@ class BitmapData implements IBitmapDrawable
 			alphaMultiplier:UInt):Void
 	{
 		#if lime
-		if (!readable || sourceBitmapData == null || !sourceBitmapData.readable || sourceRect == null || destPoint == null)
-			return;
+		if (!readable || sourceBitmapData == null || !sourceBitmapData.readable || sourceRect == null || destPoint == null) return;
 		image.merge(sourceBitmapData.image, sourceRect.__toLimeRectangle(), destPoint.__toLimeVector2(), redMultiplier, greenMultiplier, blueMultiplier,
 			alphaMultiplier);
 		#end
@@ -2702,8 +2742,7 @@ class BitmapData implements IBitmapDrawable
 	**/
 	public function noise(randomSeed:Int, low:Int = 0, high:Int = 255, channelOptions:Int = 7, grayScale:Bool = false):Void
 	{
-		if (!readable)
-			return;
+		if (!readable) return;
 
 		// Seeded Random Number Generator
 		var rand:Void->Int =
@@ -2741,14 +2780,10 @@ class BitmapData implements IBitmapDrawable
 				}
 				else
 				{
-					if (redChannel)
-						red = low + (rand() % range);
-					if (greenChannel)
-						green = low + (rand() % range);
-					if (blueChannel)
-						blue = low + (rand() % range);
-					if (alphaChannel)
-						alpha = low + (rand() % range);
+					if (redChannel) red = low + (rand() % range);
+					if (greenChannel) green = low + (rand() % range);
+					if (blueChannel) blue = low + (rand() % range);
+					if (alphaChannel) alpha = low + (rand() % range);
 				}
 
 				var rgb:Int = alpha;
@@ -2904,8 +2939,7 @@ class BitmapData implements IBitmapDrawable
 	public function perlinNoise(baseX:Float, baseY:Float, numOctaves:UInt, randomSeed:Int, stitch:Bool, fractalNoise:Bool, channelOptions:UInt = 7,
 			grayScale:Bool = false, offsets:Array<Point> = null):Void
 	{
-		if (!readable)
-			return;
+		if (!readable) return;
 		var noise = new PerlinNoise(randomSeed, numOctaves, channelOptions, grayScale, 0.5, stitch, 0.15);
 		noise.fill(this, baseX, baseY, 0);
 	}
@@ -2923,8 +2957,7 @@ class BitmapData implements IBitmapDrawable
 	**/
 	public function scroll(x:Int, y:Int):Void
 	{
-		if (!readable)
-			return;
+		if (!readable) return;
 		image.scroll(x, y);
 	}
 
@@ -2949,8 +2982,7 @@ class BitmapData implements IBitmapDrawable
 	**/
 	public function setPixel(x:Int, y:Int, color:Int):Void
 	{
-		if (!readable)
-			return;
+		if (!readable) return;
 		#if lime
 		image.setPixel(x, y, color, ARGB32);
 		#end
@@ -2984,15 +3016,14 @@ class BitmapData implements IBitmapDrawable
 		@param x     The _x_ position of the pixel whose value changes.
 		@param y     The _y_ position of the pixel whose value changes.
 		@param color The resulting ARGB color for the pixel. If the bitmap is
-					 opaque(not transparent), the alpha transparency portion of
+					 opaque (not transparent), the alpha transparency portion of
 					 this color value is ignored.
 
 		@see [Manipulating pixels](https://books.openfl.org/openfl-developers-guide/working-with-bitmaps/manipulating-pixels.html)
 	**/
 	public function setPixel32(x:Int, y:Int, color:Int):Void
 	{
-		if (!readable)
-			return;
+		if (!readable) return;
 		#if lime
 		image.setPixel32(x, y, color, ARGB32);
 		#end
@@ -3019,12 +3050,10 @@ class BitmapData implements IBitmapDrawable
 	**/
 	public function setPixels(rect:Rectangle, byteArray:ByteArray):Void
 	{
-		if (!readable || rect == null)
-			return;
+		if (!readable || rect == null) return;
 
 		var length = (rect.width * rect.height * 4);
-		if (byteArray.bytesAvailable < length)
-			throw new Error("End of file was encountered.", 2030);
+		if (byteArray.bytesAvailable < length) throw new Error("End of file was encountered.", 2030);
 
 		#if lime
 		image.setPixels(rect.__toLimeRectangle(), byteArray, ARGB32, byteArray.endian);
@@ -3081,7 +3110,7 @@ class BitmapData implements IBitmapDrawable
 								refer to the current BitmapData instance.
 		@param sourceRect       A rectangle that defines the area of the source
 								image to use as input.
-		@param destPoint        The point within the destination image(the
+		@param destPoint        The point within the destination image (the
 								current BitmapData instance) that corresponds to
 								the upper-left corner of the source rectangle.
 		@param operation        One of the following comparison operators, passed
@@ -3137,301 +3166,23 @@ class BitmapData implements IBitmapDrawable
 		For all other targets, this method contains an empty function body.
 
 		@param changeRect The area of the BitmapData object that has changed. If
-		you do not specify a value for this parameter, the
-		entire area of the BitmapData object is considered
-		changed.
+						  you do not specify a value for this parameter, the
+						  entire area of the BitmapData object is considered
+						  changed.
 	**/
-	public function unlock(changeRect:Rectangle = null):Void
-	{
-	}
+	public function unlock(changeRect:Rectangle = null):Void {}
 
-	@:noCompletion private function __applyAlpha(alpha:ByteArray):Void
-	{
-		#if (js && html5)
-		ImageCanvasUtil.convertToCanvas(image);
-		ImageCanvasUtil.createImageData(image);
-		#end
+	/**
+		**BETA**
 
-		var data = image.buffer.data;
+		Resize this BitmapData object to a desired width and height. This will stretch this
+		BitmapData object to the new dimension.
 
-		for (i in 0...alpha.length)
-		{
-			data[i * 4 + 3] = alpha.readUnsignedByte();
-		}
+		@param	width		The width of the bitmap image in pixels.
+		@param	height		The height of the bitmap image in pixels.
 
-		image.version++;
-	}
-
-	@:noCompletion private function __drawCairo(source:IBitmapDrawable, renderer:CairoRenderer):Void
-	{
-		#if lime_cairo
-		var cairo = renderer.cairo;
-
-		if (source == this)
-		{
-			source = clone();
-		}
-
-		if (!renderer.__allowSmoothing)
-			cairo.antialias = NONE;
-
-		renderer.__render(source);
-
-		if (!renderer.__allowSmoothing)
-			cairo.antialias = GOOD;
-
-		cairo.target.flush();
-
-		image.dirty = true;
-		image.version++;
-		#end
-	}
-
-	@:noCompletion private function __drawCanvas(source:IBitmapDrawable, renderer:CanvasRenderer):Void
-	{
-		var buffer = image.buffer;
-
-		if (!renderer.__allowSmoothing)
-			renderer.applySmoothing(buffer.__srcContext, false);
-
-		renderer.__render(source);
-
-		if (!renderer.__allowSmoothing)
-			renderer.applySmoothing(buffer.__srcContext, true);
-
-		buffer.__srcContext.setTransform(1, 0, 0, 1, 0, 0);
-		buffer.__srcImageData = null;
-		buffer.data = null;
-
-		image.dirty = true;
-		image.version++;
-	}
-
-	@:noCompletion private function __drawGL(source:IBitmapDrawable, renderer:OpenGLRenderer):Void
-	{
-		var context = renderer.__context3D;
-
-		var cacheRTT = context.__state.renderToTexture;
-		var cacheRTTDepthStencil = context.__state.renderToTextureDepthStencil;
-		var cacheRTTAntiAlias = context.__state.renderToTextureAntiAlias;
-		var cacheRTTSurfaceSelector = context.__state.renderToTextureSurfaceSelector;
-
-		context.setRenderToTexture(getTexture(context), true);
-
-		renderer.__render(source);
-
-		if (cacheRTT != null)
-		{
-			context.setRenderToTexture(cacheRTT, cacheRTTDepthStencil, cacheRTTAntiAlias, cacheRTTSurfaceSelector);
-		}
-		else
-		{
-			context.setRenderToBackBuffer();
-		}
-	}
-
-	@:noCompletion private function __fillRect(rect:Rectangle, color:Int, allowFramebuffer:Bool):Void
-	{
-		#if lime
-		if (rect == null)
-			return;
-
-		if (transparent && (color & 0xFF000000) == 0)
-		{
-			color = 0;
-		}
-
-		if (allowFramebuffer
-			&& __texture != null
-			&& __texture.__glFramebuffer != null
-			&& Lib.current.stage.__renderer.__type == OPENGL)
-		{
-			var renderer:OpenGLRenderer = cast Lib.current.stage.__renderer;
-			var context = renderer.__context3D;
-			var color:ARGB = (color : ARGB);
-			var useScissor = !this.rect.equals(rect);
-
-			var cacheRTT = context.__state.renderToTexture;
-			var cacheRTTDepthStencil = context.__state.renderToTextureDepthStencil;
-			var cacheRTTAntiAlias = context.__state.renderToTextureAntiAlias;
-			var cacheRTTSurfaceSelector = context.__state.renderToTextureSurfaceSelector;
-
-			context.setRenderToTexture(__texture);
-
-			if (useScissor)
-			{
-				context.setScissorRectangle(rect);
-			}
-
-			context.clear(color.r / 0xFF, color.g / 0xFF, color.b / 0xFF, transparent ? color.a / 0xFF : 1, 0, 0, Context3DClearMask.COLOR);
-
-			if (useScissor)
-			{
-				context.setScissorRectangle(null);
-			}
-
-			if (cacheRTT != null)
-			{
-				context.setRenderToTexture(cacheRTT, cacheRTTDepthStencil, cacheRTTAntiAlias, cacheRTTSurfaceSelector);
-			}
-			else
-			{
-				context.setRenderToBackBuffer();
-			}
-		}
-		else if (readable)
-		{
-			image.fillRect(rect.__toLimeRectangle(), color, ARGB32);
-		}
-		#end
-	}
-
-	@:noCompletion private inline function __fromBase64(base64:String, type:String):Void
-	{
-		#if lime
-		var image = Image.fromBase64(base64, type);
-		__fromImage(image);
-		#end
-	}
-
-	@:noCompletion private inline function __fromBytes(bytes:ByteArray, rawAlpha:ByteArray = null):Void
-	{
-		#if lime
-		var image = Image.fromBytes(bytes);
-		__fromImage(image);
-
-		if (rawAlpha != null)
-		{
-			__applyAlpha(rawAlpha);
-		}
-		#end
-	}
-
-	@:noCompletion private function __fromFile(path:String):Void
-	{
-		#if lime
-		var image = Image.fromFile(path);
-		__fromImage(image);
-		#end
-	}
-
-	@SuppressWarnings("checkstyle:Dynamic")
-	@:noCompletion private function __fromImage(image:#if lime Image #else Dynamic #end):Void
-	{
-		#if lime
-		if (image != null && image.buffer != null)
-		{
-			this.image = image;
-
-			width = image.width;
-			height = image.height;
-			rect = new Rectangle(0, 0, image.width, image.height);
-
-			__textureWidth = width;
-			__textureHeight = height;
-
-			#if sys
-			image.format = BGRA32;
-			image.premultiplied = true;
-			#end
-
-			readable = true;
-			__isValid = true;
-		}
-		#end
-	}
-
-	@:noCompletion private function __getBounds(rect:Rectangle, matrix:Matrix):Void
-	{
-		var bounds = Rectangle.__pool.get();
-		this.rect.__transform(bounds, matrix);
-		rect.__expand(bounds.x, bounds.y, bounds.width, bounds.height);
-		Rectangle.__pool.release(bounds);
-	}
-
-	// @:noCompletion private function __getFramebuffer (context:Context3D, requireStencil:Bool):GLFramebuffer {
-	// 	if (__framebuffer == null || __framebufferContext != context.__context) {
-	// 		var gl = context.gl;
-	// 		var texture = getTexture (context);
-	// 		context.__bindGLTexture2D (texture.__textureID);
-	// 		__framebufferContext = context.__context;
-	// 		__framebuffer = gl.createFramebuffer ();
-	// 		context.__bindGLFramebuffer (__framebuffer);
-	// 		gl.framebufferTexture2D (gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture.__textureID, 0);
-	// 		if (gl.checkFramebufferStatus (gl.FRAMEBUFFER) != gl.FRAMEBUFFER_COMPLETE) {
-	// 			trace (gl.getError ());
-	// 		}
-	// 	}
-	// 	if (requireStencil && __stencilBuffer == null) {
-	// 		var gl = context.gl;
-	// 		__stencilBuffer = gl.createRenderbuffer ();
-	// 		gl.bindRenderbuffer (gl.RENDERBUFFER, __stencilBuffer);
-	// 		gl.renderbufferStorage (gl.RENDERBUFFER, gl.STENCIL_INDEX8, __textureWidth, __textureHeight);
-	// 		context.__bindGLFramebuffer (__framebuffer);
-	// 		gl.framebufferRenderbuffer (gl.FRAMEBUFFER, gl.STENCIL_ATTACHMENT, gl.RENDERBUFFER, __stencilBuffer);
-	// 		if (gl.checkFramebufferStatus (gl.FRAMEBUFFER) != gl.FRAMEBUFFER_COMPLETE) {
-	// 			trace (gl.getError ());
-	// 		}
-	// 		gl.bindRenderbuffer (gl.RENDERBUFFER, null);
-	// 	}
-	// 	return __framebuffer;
-	// }
-	@:noCompletion private inline function __loadFromBase64(base64:String, type:String):Future<BitmapData>
-	{
-		#if lime
-		return Image.loadFromBase64(base64, type).then(function(image)
-		{
-			__fromImage(image);
-			return Future.withValue(this);
-		});
-		#else
-		return cast Future.withValue(null);
-		#end
-	}
-
-	@:noCompletion private inline function __loadFromBytes(bytes:ByteArray, rawAlpha:ByteArray = null):Future<BitmapData>
-	{
-		#if lime
-		return Image.loadFromBytes(bytes).then(function(image)
-		{
-			__fromImage(image);
-
-			if (rawAlpha != null)
-			{
-				__applyAlpha(rawAlpha);
-			}
-
-			return Future.withValue(this);
-		});
-		#else
-		return cast Future.withValue(null);
-		#end
-	}
-
-	@:noCompletion private function __loadFromFile(path:String):Future<BitmapData>
-	{
-		#if lime
-		return Image.loadFromFile(path).then(function(image)
-		{
-			__fromImage(image);
-			return Future.withValue(this);
-		});
-		#else
-		return cast Future.withValue(this);
-		#end
-	}
-
-	@:noCompletion private function __resize(width:Int, height:Int):Void
-	{
-		this.width = width;
-		this.height = height;
-		this.rect.width = width;
-		this.rect.height = height;
-
-		__textureWidth = width;
-		__textureHeight = height;
-	}
-
+		@since	FunkinCrew's OpenFL
+	**/
 	public function resize(width:Int, height:Int):Void
 	{
 		if (this.width != width || this.height != height)
@@ -3499,20 +3250,19 @@ class BitmapData implements IBitmapDrawable
 			if (image != null) image.resize(width, height);
 		}
 	}
-	public static function fromContext(context:Context3D, width:Int, height:Int, fillColor:UInt = 0):BitmapData
-	{
-		if (context == null) return null;
 
-		var bitmapData = new BitmapData(0, 0, true, 0);
-		bitmapData.__texture = context.createRectangleTexture(width, height, BGRA, true);
-		bitmapData.__textureContext = bitmapData.__texture.__textureContext;
-		bitmapData.__resize(bitmapData.__texture.__width, bitmapData.__texture.__height);
-		bitmapData.__isValid = true;
-		bitmapData.__fillRect(bitmapData.rect, fillColor, true);
-		bitmapData.readable = false;
-		return bitmapData;
-	}
+	/**
+		**BETA**
 
+		Convert this BitmapData object to be hardware-only, that is only accessible for
+		graphics to render and making it unreadable.
+
+		This method is not supported by the Flash target.
+
+		@param	context	Optional; A Context3D instance
+
+		@since	FunkinCrew's OpenFL
+	**/
 	public function toHardware(?context:Context3D):Void
 	{
 		if (image != null)
@@ -3636,6 +3386,393 @@ class BitmapData implements IBitmapDrawable
 		}
 	}
 
+	@:noCompletion private function __applyAlpha(alpha:ByteArray):Void
+	{
+		#if (js && html5)
+		ImageCanvasUtil.convertToCanvas(image);
+		ImageCanvasUtil.createImageData(image);
+		#end
+
+		var data = image.buffer.data;
+
+		for (i in 0...alpha.length)
+		{
+			data[i * 4 + 3] = alpha.readUnsignedByte();
+		}
+
+		image.version++;
+	}
+
+	@:noCompletion private function __drawCairo(source:IBitmapDrawable, renderer:CairoRenderer):Void
+	{
+		#if lime_cairo
+		var cairo = renderer.cairo;
+
+		if (source == this)
+		{
+			source = clone();
+		}
+
+		if (!renderer.__allowSmoothing) cairo.antialias = NONE;
+
+		renderer.__render(source);
+
+		if (!renderer.__allowSmoothing) cairo.antialias = GOOD;
+
+		cairo.target.flush();
+
+		image.dirty = true;
+		image.version++;
+		#end
+	}
+
+	@:noCompletion private function __drawCanvas(source:IBitmapDrawable, renderer:CanvasRenderer):Void
+	{
+		var buffer = image.buffer;
+
+		if (!renderer.__allowSmoothing) renderer.applySmoothing(buffer.__srcContext, false);
+
+		renderer.__render(source);
+
+		if (!renderer.__allowSmoothing) renderer.applySmoothing(buffer.__srcContext, true);
+
+		buffer.__srcContext.setTransform(1, 0, 0, 1, 0, 0);
+		buffer.__srcImageData = null;
+		buffer.data = null;
+
+		image.dirty = true;
+		image.version++;
+	}
+
+	@:noCompletion private function __drawGL(source:IBitmapDrawable, renderer:OpenGLRenderer):Void
+	{
+		var context = renderer.__context3D;
+
+		var cacheRTT = context.__state.renderToTexture;
+		var cacheRTTDepthStencil = context.__state.renderToTextureDepthStencil;
+		var cacheRTTAntiAlias = context.__state.renderToTextureAntiAlias;
+		var cacheRTTSurfaceSelector = context.__state.renderToTextureSurfaceSelector;
+
+		context.setRenderToTexture(getTexture(context), true);
+
+		renderer.__render(source);
+
+		if (cacheRTT != null)
+		{
+			context.setRenderToTexture(cacheRTT, cacheRTTDepthStencil, cacheRTTAntiAlias, cacheRTTSurfaceSelector);
+		}
+		else
+		{
+			context.setRenderToBackBuffer();
+		}
+	}
+
+	@:noCompletion private function __fillRect(rect:Rectangle, color:Int, allowFramebuffer:Bool):Void
+	{
+		#if lime
+		if (rect == null) return;
+
+		if (transparent && (color & 0xFF000000) == 0)
+		{
+			color = 0;
+		}
+
+		if (allowFramebuffer
+			&& __texture != null
+			&& __texture.__glFramebuffer != null
+			&& __texture.__context != null
+			&& __texture.__context.gl != null)
+		{
+			var context = __texture.__context;
+
+			var color:ARGB = (color : ARGB);
+			var useScissor = !this.rect.equals(rect);
+
+			var cacheRTT = context.__state.renderToTexture;
+			var cacheRTTDepthStencil = context.__state.renderToTextureDepthStencil;
+			var cacheRTTAntiAlias = context.__state.renderToTextureAntiAlias;
+			var cacheRTTSurfaceSelector = context.__state.renderToTextureSurfaceSelector;
+			var cacheSE = context.__state.scissorEnabled;
+			var cacheSR = context.__state.scissorRectangle;
+
+			context.setRenderToTexture(__texture);
+
+			if (useScissor)
+			{
+				var x = Math.floor(rect.x);
+				var y = Math.floor(rect.y);
+				var width = (rect.width > 0 ? Math.ceil(rect.right) - x : 0);
+				var height = (rect.height > 0 ? Math.ceil(rect.bottom) - y : 0);
+				#if !openfl_dpi_aware
+				if (context.__backBufferWantsBestResolution)
+				{
+					x = Math.floor(rect.x / context.__stage.window.scale);
+					y = Math.floor(rect.y / context.__stage.window.scale);
+					width = (rect.width > 0 ? Math.ceil(rect.right / context.__stage.window.scale) - x : 0);
+					height = (rect.height > 0 ? Math.ceil(rect.bottom / context.__stage.window.scale) - y : 0);
+				}
+				#end
+				__fillRectRectangle.setTo(x, y, width, height);
+				context.setScissorRectangle(__fillRectRectangle);
+			}
+
+			context.__clear(useScissor, color.r / 0xFF, color.g / 0xFF, color.b / 0xFF, transparent ? color.a / 0xFF : 1, 0, 0, Context3DClearMask.COLOR);
+
+			if (cacheRTT != null)
+			{
+				context.setRenderToTexture(cacheRTT, cacheRTTDepthStencil, cacheRTTAntiAlias, cacheRTTSurfaceSelector);
+			}
+			else
+			{
+				context.setRenderToBackBuffer();
+			}
+
+			if (cacheSE)
+			{
+				context.setScissorRectangle(cacheSR);
+			}
+			else
+			{
+				context.setScissorRectangle(null);
+			}
+		}
+		else if (readable)
+		{
+			image.fillRect(rect.__toLimeRectangle(), color, ARGB32);
+		}
+		#end
+	}
+
+	@:noCompletion private inline function __fromBase64(base64:String, type:String, hardware:Bool = false):Bool
+	{
+		#if lime
+		return __fromBytes(lime._internal.format.Base64.decode(base64), null, hardware);
+		#else
+		return false;
+		#end
+	}
+
+	@:noCompletion private function __fromBytes(bytes:ByteArray, rawAlpha:ByteArray = null, hardware:Bool = false):Bool
+	@:privateAccess
+	{
+		#if lime
+
+		#if (cpp && lime_cffi && !macro && sys)
+		if (hardware && Lib.current.stage != null && Lib.current.stage.context3D != null)
+		{
+			if (lime._internal.backend.native.NativeCFFI.lime_image_load_bytes(bytes, __imageAssetCache.buffer) != null)
+			{
+				if (rawAlpha != null) {
+					var data = __imageAssetCache.buffer.data;
+					for (i in 0...rawAlpha.length) data[i * 4 + 3] = rawAlpha.readUnsignedByte();
+				}
+				__fromImageAssetCache(Lib.current.stage.context3D);
+				return true;
+			}
+
+			return false;
+		}
+		else
+		{
+			__fromImage(Image.fromBytes(bytes));
+			if (image == null) return false;
+			else if (rawAlpha != null) __applyAlpha(rawAlpha);
+
+			return true;
+		}
+		#else
+		__fromImage(Image.fromBytes(bytes));
+		if (image == null) return false;
+		else if (rawAlpha != null) __applyAlpha(rawAlpha);
+
+		if (hardware) toHardware();
+		return true;
+		#end
+
+		#else
+		return false;
+		#end
+	}
+
+	@:noCompletion private function __fromFile(path:String, hardware:Bool = false):Bool
+	@:privateAccess
+	{
+		#if lime
+
+		#if (cpp && lime_cffi && !macro && sys)
+		if (hardware && Lib.current.stage != null && Lib.current.stage.context3D != null)
+		{
+			if (lime._internal.backend.native.NativeCFFI.lime_image_load_file(path, __imageAssetCache.buffer) != null)
+			{
+				__fromImageAssetCache(Lib.current.stage.context3D);
+				return true;
+			}
+
+			return false;
+		}
+		else
+		{
+			__fromImage(Image.fromFile(path));
+			return image != null;
+		}
+		#else
+		__fromImage(Image.fromFile(path));
+		if (image == null) return false;
+		else if (hardware) toHardware();
+
+		return true;
+		#end
+
+		#else
+		return false;
+		#end
+	}
+
+	#if (cpp && lime_cffi && !macro && sys)
+	@:noCompletion private inline function __fromImageAssetCache(context:Context3D):Void
+	@:privateAccess
+	{
+		Reflect.setField(__imageAssetCache.buffer, "format", lime.graphics.PixelFormat.RGBA32);
+		if (TextureBase.__supportsBGRA) lime._internal.graphics.ImageDataUtil.setFormat(__imageAssetCache, BGRA32);
+		lime._internal.graphics.ImageDataUtil.multiplyAlpha(__imageAssetCache);
+		Reflect.setField(__imageAssetCache.buffer, "premultiplied", true);
+		__imageAssetCache.__fromImageBuffer(__imageAssetCache.buffer);
+
+		__resize(__imageAssetCache.buffer.width, __imageAssetCache.buffer.height);
+		__isValid = true;
+
+		__texture = context.createRectangleTexture(width, height, BGRA, false);
+		__textureContext = context.__context;
+		__textureVersion = 0;
+		__texture.__uploadFromImage(__imageAssetCache);
+
+		cpp.NativeArray.setSize(__imageAssetCache.buffer.data.buffer.b, 0);
+		image = null;
+		__surface = null;
+		readable = false;
+	}
+	#end
+
+	@SuppressWarnings("checkstyle:Dynamic")
+	@:noCompletion private function __fromImage(image:#if lime Image #else Dynamic #end):Void
+	{
+		#if lime
+		if (image != null && image.buffer != null)
+		{
+			this.image = image;
+
+			__resize(image.width, image.height);
+
+			#if sys
+			image.format = TextureBase.__supportsBGRA ? BGRA32 : RGBA32;
+			image.premultiplied = true;
+			#end
+
+			readable = true;
+			__isValid = true;
+		}
+		#end
+	}
+
+	@:noCompletion private function __getBounds(rect:Rectangle, matrix:Matrix):Void
+	{
+		var bounds = Rectangle.__pool.get();
+		this.rect.__transform(bounds, matrix);
+		rect.__expand(bounds.x, bounds.y, bounds.width, bounds.height);
+		Rectangle.__pool.release(bounds);
+	}
+
+	// @:noCompletion private function __getFramebuffer (context:Context3D, requireStencil:Bool):GLFramebuffer {
+	// 	if (__framebuffer == null || __framebufferContext != context.__context) {
+	// 		var gl = context.gl;
+	// 		var texture = getTexture (context);
+	// 		context.__bindGLTexture2D (texture.__textureID);
+	// 		__framebufferContext = context.__context;
+	// 		__framebuffer = gl.createFramebuffer ();
+	// 		context.__bindGLFramebuffer (__framebuffer);
+	// 		gl.framebufferTexture2D (gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture.__textureID, 0);
+	// 		if (gl.checkFramebufferStatus (gl.FRAMEBUFFER) != gl.FRAMEBUFFER_COMPLETE) {
+	// 			trace (gl.getError ());
+	// 		}
+	// 	}
+	// 	if (requireStencil && __stencilBuffer == null) {
+	// 		var gl = context.gl;
+	// 		__stencilBuffer = gl.createRenderbuffer ();
+	// 		gl.bindRenderbuffer (gl.RENDERBUFFER, __stencilBuffer);
+	// 		gl.renderbufferStorage (gl.RENDERBUFFER, gl.STENCIL_INDEX8, __textureWidth, __textureHeight);
+	// 		context.__bindGLFramebuffer (__framebuffer);
+	// 		gl.framebufferRenderbuffer (gl.FRAMEBUFFER, gl.STENCIL_ATTACHMENT, gl.RENDERBUFFER, __stencilBuffer);
+	// 		if (gl.checkFramebufferStatus (gl.FRAMEBUFFER) != gl.FRAMEBUFFER_COMPLETE) {
+	// 			trace (gl.getError ());
+	// 		}
+	// 		gl.bindRenderbuffer (gl.RENDERBUFFER, null);
+	// 	}
+	// 	return __framebuffer;
+	// }
+	@:noCompletion private inline function __loadFromBase64(base64:String, type:String):Future<BitmapData>
+	{
+		#if lime
+		return Image.loadFromBase64(base64, type).then(function(image)
+		{
+			__fromImage(image);
+			return Future.withValue(this);
+		});
+		#else
+		return cast Future.withValue(null);
+		#end
+	}
+
+	@:noCompletion private inline function __loadFromBytes(bytes:ByteArray, rawAlpha:ByteArray = null):Future<BitmapData>
+	{
+		#if lime
+		return Image.loadFromBytes(bytes).then(function(image)
+		{
+			__fromImage(image);
+
+			if (rawAlpha != null)
+			{
+				__applyAlpha(rawAlpha);
+			}
+
+			return Future.withValue(this);
+		});
+		#else
+		return cast Future.withValue(null);
+		#end
+	}
+
+	@:noCompletion private function __loadFromFile(path:String):Future<BitmapData>
+	{
+		#if lime
+		return Image.loadFromFile(path).then(function(image)
+		{
+			__fromImage(image);
+			return Future.withValue(this);
+		});
+		#else
+		return cast Future.withValue(this);
+		#end
+	}
+
+	@:noCompletion private function __resize(width:Int, height:Int):Void
+	{
+		this.width = width;
+		this.height = height;
+
+		if (rect == null)
+		{
+			rect = new Rectangle(0, 0, width, height);
+		}
+		else
+		{
+			rect.width = width;
+			rect.height = height;
+		}
+
+		__textureWidth = width;
+		__textureHeight = height;
+	}
+
 	@:noCompletion private function __setUVRect(context:Context3D, x:Float, y:Float, width:Float, height:Float):Void
 	{
 		var buffer = getVertexBuffer(context);
@@ -3644,8 +3781,7 @@ class BitmapData implements IBitmapDrawable
 		{
 			var gl = context.gl;
 
-			if (__uvRect == null)
-				__uvRect = new Rectangle();
+			if (__uvRect == null) __uvRect = new Rectangle();
 			__uvRect.setTo(x, y, width, height);
 
 			var uvX = __textureWidth > 0 ? x / __textureWidth : 0;
@@ -3696,6 +3832,3 @@ class BitmapData implements IBitmapDrawable
 		__renderTransform.copyFrom(__worldTransform);
 	}
 }
-#else
-typedef BitmapData = flash.display.BitmapData;
-#end

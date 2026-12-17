@@ -1,6 +1,5 @@
 package openfl.filters;
 
-#if !flash
 import openfl.display.BitmapData;
 import openfl.display.DisplayObjectRenderer;
 import openfl.display.Shader;
@@ -20,6 +19,7 @@ import lime.math.RGBA;
 	that inherit from the DisplayObject class), such as MovieClip,
 	SimpleButton, TextField, and Video objects, as well as to BitmapData
 	objects.
+
 	**Note:** For RGBA values, the most significant byte represents the red
 	channel value, followed by green, blue, and then alpha.
 
@@ -49,14 +49,18 @@ import lime.math.RGBA;
 	example, if you zoom in on a large movie clip with a filter applied, the
 	filter is turned off if the resulting image reaches the maximum
 	dimensions.
+
+	@see `openfl.display.DisplayObject.filters`
+	@see `openfl.display.BitmapData.applyFilter`
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @:final class ColorMatrixFilter extends BitmapFilter
 {
-	@:noCompletion private static var __colorMatrixShader:ColorMatrixShader = new ColorMatrixShader();
+	@:noCompletion private static var __colorMatrixShader:ColorMatrixShader;
+	@:noCompletion private static inline function __getShader():ColorMatrixShader
+	{
+		if (__colorMatrixShader == null) __colorMatrixShader = new ColorMatrixShader();
+		return __colorMatrixShader;
+	}
 
 	/**
 		An array of 20 items for 4 x 5 color transform. The `matrix` property
@@ -115,18 +119,6 @@ import lime.math.RGBA;
 	public var matrix(get, set):Array<Float>;
 
 	@:noCompletion private var __matrix:Array<Float>;
-
-	#if openfljs
-	@:noCompletion private static function __init__()
-	{
-		untyped Object.defineProperties(ColorMatrixFilter.prototype, {
-			"matrix": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_matrix (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_matrix (v); }")
-			},
-		});
-	}
-	#end
 
 	/**
 		Initializes a new ColorMatrixFilter instance with the specified
@@ -219,14 +211,18 @@ import lime.math.RGBA;
 
 	@:noCompletion private override function __initShader(renderer:DisplayObjectRenderer, pass:Int, sourceBitmapData:BitmapData):Shader
 	{
-		__colorMatrixShader.init(matrix);
-		return __colorMatrixShader;
+		var shader = __getShader();
+		shader.init(matrix);
+		return shader;
 	}
 
 	// Get & Set Methods
 	@:noCompletion private function get_matrix():Array<Float>
 	{
-		return __matrix;
+		// need to return a copy because we shouldn't allow values within the
+		// matrix array to be modified directly. instead, the user should pass a
+		// whole array to the matrix property
+		return __matrix.copy();
 	}
 
 	@:noCompletion private function set_matrix(value:Array<Float>):Array<Float>
@@ -240,16 +236,10 @@ import lime.math.RGBA;
 	}
 }
 
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @SuppressWarnings("checkstyle:FieldDocComment")
 private class ColorMatrixShader extends BitmapFilterShader
 {
-	@:glFragmentSource("varying vec2 openfl_TextureCoordv;
-		uniform sampler2D openfl_Texture;
-
+	@:glFragmentSource("#pragma header
 		uniform mat4 uMultipliers;
 		uniform vec4 uOffsets;
 
@@ -311,6 +301,3 @@ private class ColorMatrixShader extends BitmapFilterShader
 		#end
 	}
 }
-#else
-typedef ColorMatrixFilter = flash.filters.ColorMatrixFilter;
-#end

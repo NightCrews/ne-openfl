@@ -1,6 +1,5 @@
 package openfl.events;
 
-#if !flash
 // import openfl.utils.ObjectPool;
 import openfl.display.InteractiveObject;
 import openfl.geom.Point;
@@ -12,7 +11,7 @@ import openfl.utils.ByteArray;
 	interacts with a device such as a mobile phone or tablet with a touch
 	screen, the user typically touches the screen with his or her fingers or a
 	pointing device. You can develop applications that respond to basic touch
-	events(such as a single finger tap) with the TouchEvent class. Create
+	events (such as a single finger tap) with the TouchEvent class. Create
 	event listeners using the event types defined in this class. For user
 	interaction with multiple points of contact (such as several fingers moving
 	across a touch screen at the same time) use the related GestureEvent,
@@ -27,7 +26,7 @@ import openfl.utils.ByteArray;
 	**Note:** When objects are nested on the display list, touch events
 	target the deepest possible nested object that is visible in the display
 	list. This object is called the target node. To have a target node's
-	ancestor(an object containing the target node in the display list) receive
+	ancestor (an object containing the target node in the display list) receive
 	notification of a touch event, use
 	`EventDispatcher.addEventListener()` on the ancestor node with
 	the type parameter set to the specific touch event you want to detect.
@@ -35,10 +34,6 @@ import openfl.utils.ByteArray;
 	@see [Touch, multitouch, and gesture input](https://books.openfl.org/openfl-developers-guide/touch-multitouch-and-gesture-input/)
 	@see [Touch event handling](https://books.openfl.org/openfl-developers-guide/touch-multitouch-and-gesture-input/touch-event-handling.html)
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 class TouchEvent extends Event
 {
 	// @:noCompletion @:dox(hide) public static var PROXIMITY_BEGIN:String;
@@ -77,7 +72,7 @@ class TouchEvent extends Event
 		| `target` | The InteractiveObject instance under the touching device. The `target` is not always the object in the display list that registered the event listener. Use the `currentTarget` property to access the object in the display list that is currently processing the event. |
 		| `touchPointID` | A unique identification number (as an int) assigned to the touch point. |
 	**/
-	public static inline var TOUCH_BEGIN:EventType<TouchEvent> = "touchBegin";
+	public static var TOUCH_BEGIN(default, never):EventType<TouchEvent> = "touchBegin";
 
 	/**
 		Defines the value of the `type` property of a `TOUCH_END` touch event
@@ -107,7 +102,7 @@ class TouchEvent extends Event
 		| `target` | The InteractiveObject instance under the touching device. The `target` is not always the object in the display list that registered the event listener. Use the `currentTarget` property to access the object in the display list that is currently processing the event. |
 		| `touchPointID` | A unique identification number (as an int) assigned to the touch point. |
 	**/
-	public static inline var TOUCH_END:EventType<TouchEvent> = "touchEnd";
+	public static var TOUCH_END(default, never):EventType<TouchEvent> = "touchEnd";
 
 	/**
 		Defines the value of the `type` property of a `TOUCH_MOVE` touch event
@@ -137,7 +132,7 @@ class TouchEvent extends Event
 		| `target` | The InteractiveObject instance under the touching device. The `target` is not always the object in the display list that registered the event listener. Use the `currentTarget` property to access the object in the display list that is currently processing the event. |
 		| `touchPointID` | A unique identification number (as an int) assigned to the touch point. |
 	**/
-	public static inline var TOUCH_MOVE:EventType<TouchEvent> = "touchMove";
+	public static var TOUCH_MOVE(default, never):EventType<TouchEvent> = "touchMove";
 
 	/**
 		Defines the value of the `type` property of a `TOUCH_OUT` touch event
@@ -167,7 +162,7 @@ class TouchEvent extends Event
 		| `target` | The InteractiveObject instance under the touching device. The `target` is not always the object in the display list that registered the event listener. Use the `currentTarget` property to access the object in the display list that is currently processing the event. |
 		| `touchPointID` | A unique identification number (as an int) assigned to the touch point. |
 	**/
-	public static inline var TOUCH_OUT:EventType<TouchEvent> = "touchOut";
+	public static var TOUCH_OUT(default, never):EventType<TouchEvent> = "touchOut";
 
 	/**
 		Defines the value of the `type` property of a `TOUCH_OVER` touch event
@@ -197,7 +192,7 @@ class TouchEvent extends Event
 		| `target` | The InteractiveObject instance under the touching device. The `target` is not always the object in the display list that registered the event listener. Use the `currentTarget` property to access the object in the display list that is currently processing the event. |
 		| `touchPointID` | A unique identification number (as an int) assigned to the touch point. |
 	**/
-	public static inline var TOUCH_OVER:EventType<TouchEvent> = "touchOver";
+	public static var TOUCH_OVER(default, never):EventType<TouchEvent> = "touchOver";
 
 	/**
 		Defines the value of the `type` property of a `TOUCH_ROLL_OUT` touch
@@ -227,7 +222,7 @@ class TouchEvent extends Event
 		| `target` | The InteractiveObject instance under the touching device. The `target` is not always the object in the display list that registered the event listener. Use the `currentTarget` property to access the object in the display list that is currently processing the event. |
 		| `touchPointID` | A unique identification number (as an int) assigned to the touch point. |
 	**/
-	public static inline var TOUCH_ROLL_OUT:EventType<TouchEvent> = "touchRollOut";
+	public static var TOUCH_ROLL_OUT(default, never):EventType<TouchEvent> = "touchRollOut";
 
 	/**
 		Defines the value of the `type` property of a `TOUCH_ROLL_OVER` touch
@@ -257,7 +252,7 @@ class TouchEvent extends Event
 		| `target` | The InteractiveObject instance under the touching device. The `target` is not always the object in the display list that registered the event listener. Use the `currentTarget` property to access the object in the display list that is currently processing the event. |
 		| `touchPointID` | A unique identification number (as an int) assigned to the touch point. |
 	**/
-	public static inline var TOUCH_ROLL_OVER:EventType<TouchEvent> = "touchRollOver";
+	public static var TOUCH_ROLL_OVER(default, never):EventType<TouchEvent> = "touchRollOver";
 
 	/**
 		Defines the value of the `type` property of a `TOUCH_TAP` touch event
@@ -287,7 +282,7 @@ class TouchEvent extends Event
 		| `target` | The InteractiveObject instance under the touching device. The `target` is not always the object in the display list that registered the event listener. Use the `currentTarget` property to access the object in the display list that is currently processing the event. |
 		| `touchPointID` | A unique identification number (as an int) assigned to the touch point. |
 	**/
-	public static inline var TOUCH_TAP:EventType<TouchEvent> = "touchTap";
+	public static var TOUCH_TAP(default, never):EventType<TouchEvent> = "touchTap";
 
 	/**
 		Indicates whether the Alt key is active (`true`) or inactive
@@ -491,8 +486,22 @@ class TouchEvent extends Event
 	public override function toString():String
 	{
 		return __formatToString("TouchEvent", [
-			"type", "bubbles", "cancelable", "touchPointID", "isPrimaryTouchPoint", "localX", "localY", "sizeX", "sizeY", "pressure", "relatedObject",
-			"ctrlKey", "altKey", "shiftKey", "commandKey", "controlKey"
+			"type",
+			"bubbles",
+			"cancelable",
+			"touchPointID",
+			"isPrimaryTouchPoint",
+			"localX",
+			"localY",
+			"sizeX",
+			"sizeY",
+			"pressure",
+			"relatedObject",
+			"ctrlKey",
+			"altKey",
+			"shiftKey",
+			"commandKey",
+			"controlKey"
 		]);
 	}
 
@@ -519,6 +528,7 @@ class TouchEvent extends Event
 	@:noCompletion private override function __init():Void
 	{
 		super.__init();
+		bubbles = true;
 		touchPointID = 0;
 		isPrimaryTouchPoint = false;
 		localX = 0;
@@ -539,6 +549,3 @@ class TouchEvent extends Event
 		__updateAfterEventFlag = false;
 	}
 }
-#else
-typedef TouchEvent = flash.events.TouchEvent;
-#end

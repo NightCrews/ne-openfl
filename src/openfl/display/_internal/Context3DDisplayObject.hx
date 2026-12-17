@@ -1,6 +1,5 @@
 package openfl.display._internal;
 
-#if !flash
 import openfl.display3D.Context3DClearMask;
 import openfl.display.DisplayObject;
 import openfl.display.OpenGLRenderer;
@@ -9,10 +8,6 @@ import openfl.geom.Rectangle;
 import lime.math.ARGB;
 #end
 
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @:access(openfl.display3D.Context3D)
 @:access(openfl.display.DisplayObject)
 @:access(openfl.geom.Matrix)
@@ -41,7 +36,7 @@ class Context3DDisplayObject
 
 			#if lime
 			var color:ARGB = (displayObject.opaqueBackground : ARGB);
-			context.clear(color.r / 0xFF, color.g / 0xFF, color.b / 0xFF, 1, 0, 0, Context3DClearMask.COLOR);
+			context.__clear(true, color.r / 0xFF, color.g / 0xFF, color.b / 0xFF, 1, 0, 0, Context3DClearMask.COLOR);
 			#end
 
 			renderer.__popMaskRect();
@@ -114,4 +109,3 @@ class Context3DDisplayObject
 		}
 	}
 }
-#end

@@ -1,6 +1,5 @@
 package openfl.display;
 
-#if !flash
 import openfl.display._internal.CairoGraphics;
 import openfl.display._internal.CanvasGraphics;
 import openfl.display._internal.Context3DBuffer;
@@ -47,10 +46,6 @@ import js.html.CanvasRenderingContext2D;
 	@see [Understanding the Graphics class](https://books.openfl.org/openfl-developers-guide/using-the-drawing-api/understanding-the-graphics-class.html)
 	@see [Advanced use of the drawing API](https://books.openfl.org/openfl-developers-guide/using-the-drawing-api/advanced-use-of-the-drawing-api/)
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @:access(openfl.display.DisplayObject)
 @:access(openfl.display.GraphicsPath)
 @:access(openfl.display.IGraphicsData)
@@ -62,9 +57,11 @@ import js.html.CanvasRenderingContext2D;
 {
 	@:noCompletion private static var maxTextureHeight:Null<Int> = null;
 	@:noCompletion private static var maxTextureWidth:Null<Int> = null;
+	@:noCompletion private static var shaderBufferPool:ObjectPool<ShaderBuffer> = new ObjectPool<ShaderBuffer>(function() return new ShaderBuffer());
 
 	@:noCompletion private var __bounds:Rectangle;
 	@:noCompletion private var __commands:DrawCommandBuffer;
+	@:noCompletion private var __reader:DrawCommandReader;
 	@:noCompletion private var __dirty(default, set):Bool = true;
 	@:noCompletion private var __hardwareDirty:Bool;
 	@:noCompletion private var __height:Int;
@@ -73,7 +70,6 @@ import js.html.CanvasRenderingContext2D;
 	@:noCompletion private var __positionY:Float;
 	@:noCompletion private var __quadBuffer:Context3DBuffer;
 	@:noCompletion private var __renderTransform:Matrix;
-	@:noCompletion private var __shaderBufferPool:ObjectPool<ShaderBuffer>;
 	@:noCompletion private var __softwareDirty:Bool;
 	@:noCompletion private var __strokePadding:Float;
 	@:noCompletion private var __transformDirty:Bool;
@@ -99,9 +95,12 @@ import js.html.CanvasRenderingContext2D;
 	@SuppressWarnings("checkstyle:Dynamic") @:noCompletion private var __cairo:#if lime Cairo #else Dynamic #end;
 	#end
 	@:noCompletion private var __bitmap:BitmapData;
-	@:noCompletion private var __bitmapScale:Float;
 	@:noCompletion private var __bitmapScaleX:Float;
 	@:noCompletion private var __bitmapScaleY:Float;
+	// CNE BACKWARD COMPATIBILITY
+	@:noCompletion private var __bitmapScale(get, set):Float;
+	inline function get___bitmapScale() return __bitmapScaleX;
+	inline function set___bitmapScale(value:Float) return __bitmapScaleX = value;
 
 	@:noCompletion private function new(owner:DisplayObject)
 	{
@@ -117,11 +116,8 @@ import js.html.CanvasRenderingContext2D;
 		__width = 0;
 		__height = 0;
 
-		__bitmapScale = 1;
 		__bitmapScaleX = 1;
 		__bitmapScaleY = 1;
-
-		__shaderBufferPool = new ObjectPool<ShaderBuffer>(function() return new ShaderBuffer());
 
 		#if (js && html5)
 		moveTo(0, 0);
@@ -186,7 +182,7 @@ import js.html.CanvasRenderingContext2D;
 
 	/**
 		Specifies a simple one-color fill that subsequent calls to other Graphics
-		methods(such as `lineTo()` or `drawCircle()`) use
+		methods (such as `lineTo()` or `drawCircle()`) use
 		when drawing. The fill remains in effect until you call the
 		`beginFill()`, `beginBitmapFill()`,
 		`beginGradientFill()`, or `beginShaderFill()`
@@ -195,8 +191,8 @@ import js.html.CanvasRenderingContext2D;
 		The application renders the fill whenever three or more points are
 		drawn, or when the `endFill()` method is called.
 
-		@param color The color of the fill(0xRRGGBB).
-		@param alpha The alpha value of the fill(0.0 to 1.0).
+		@param color The color of the fill (0xRRGGBB).
+		@param alpha The alpha value of the fill (0.0 to 1.0).
 	**/
 	public function beginFill(color:Int = 0, alpha:Float = 1):Void
 	{
@@ -207,7 +203,7 @@ import js.html.CanvasRenderingContext2D;
 
 	/**
 		Specifies a gradient fill used by subsequent calls to other Graphics
-		methods(such as `lineTo()` or `drawCircle()`) for
+		methods (such as `lineTo()` or `drawCircle()`) for
 		the object. The fill remains in effect until you call the
 		`beginFill()`, `beginBitmapFill()`,
 		`beginGradientFill()`, or `beginShaderFill()`
@@ -383,7 +379,7 @@ import js.html.CanvasRenderingContext2D;
 							  `pixel3` or `pixel4` output).
 		@throws ArgumentError When the shader specifies an image input that
 							  isn't provided.
-		@throws ArgumentError When a ByteArray or Vector.<Number> instance is
+		@throws ArgumentError When a ByteArray or Vector<Float> instance is
 							  used as an input and the `width` and `height`
 							  properties aren't specified for the ShaderInput,
 							  or the specified values don't match the amount
@@ -396,7 +392,7 @@ import js.html.CanvasRenderingContext2D;
 		if (shader != null)
 		{
 			#if lime
-			var shaderBuffer = __shaderBufferPool.get();
+			var shaderBuffer = shaderBufferPool.get();
 			__usedShaderBuffers.add(shaderBuffer);
 			shaderBuffer.update(cast shader);
 
@@ -415,7 +411,7 @@ import js.html.CanvasRenderingContext2D;
 		#if lime
 		for (shaderBuffer in __usedShaderBuffers)
 		{
-			__shaderBufferPool.release(shaderBuffer);
+			shaderBufferPool.release(shaderBuffer);
 		}
 		#end
 
@@ -934,8 +930,8 @@ import js.html.CanvasRenderingContext2D;
 			if (maxY < tileRect.bottom) maxY = tileRect.bottom;
 		}
 
-		__inflateBounds(minX, minY);
-		__inflateBounds(maxX, maxY);
+		__inflateBounds(minX - __strokePadding, minY - __strokePadding);
+		__inflateBounds(maxX + __strokePadding, maxY + __strokePadding);
 
 		__commands.drawQuads(rects, indices, transforms);
 
@@ -989,22 +985,22 @@ import js.html.CanvasRenderingContext2D;
 
 		@param x             A number indicating the horizontal position relative
 							 to the registration point of the parent display
-							 object(in pixels).
+							 object (in pixels).
 		@param y             A number indicating the vertical position relative to
 							 the registration point of the parent display object
 							 (in pixels).
 		@param width         The width of the round rectangle (in pixels).
 		@param height        The height of the round rectangle (in pixels).
 		@param ellipseWidth  The width of the ellipse used to draw the rounded
-							 corners(in pixels).
+							 corners (in pixels).
 		@param ellipseHeight The height of the ellipse used to draw the rounded
-							 corners(in pixels). Optional; if no value is
+							 corners (in pixels). Optional; if no value is
 							 specified, the default value matches that provided
 							 for the `ellipseWidth` parameter.
 		@throws ArgumentError If the `width`, `height`,
 							  `ellipseWidth` or
 							  `ellipseHeight` parameters are not a
-							  number(`Number.NaN`).
+							  number (`Number.NaN`).
 
 		@see [Drawing shapes using built-in methods](https://books.openfl.org/openfl-developers-guide/using-the-drawing-api/drawing-shapes-using-built-in-methods.html)
 	**/
@@ -1077,7 +1073,7 @@ import js.html.CanvasRenderingContext2D;
 		Renders a set of triangles, typically to distort bitmaps and give them a
 		three-dimensional appearance. The `drawTriangles()` method maps
 		either the current fill, or a bitmap fill, to the triangle faces using a
-		set of(u,v) coordinates.
+		set of (u,v) coordinates.
 
 		 Any type of fill can be used, but if the fill has a transform matrix
 		that transform matrix is ignored.
@@ -1574,7 +1570,7 @@ import js.html.CanvasRenderingContext2D;
 		__commands.overrideBlendMode(blendMode);
 	}
 
-	@:dox(hide) @:noCompletion public function overrideDepthTest(depthTest:Bool = false, compareMode:Context3DCompareMode):Void
+	public function overrideDepthTest(depthTest:Bool = false, compareMode:Context3DCompareMode):Void
 	{
 		if (compareMode == null) compareMode = ALWAYS;
 		__commands.overrideDepthTest(depthTest, compareMode);
@@ -1671,8 +1667,16 @@ import js.html.CanvasRenderingContext2D;
 		__bitmap = null;
 
 		#if (js && html5)
-		__canvas = null;
-		__context = null;
+		if (__canvas != null) {
+			__canvas.width = 0;
+			__canvas.height = 0;
+			__canvas = null;
+		}
+
+		if (__context != null) {
+			__context.clearRect(0, 0, 0, 0);
+			__context = null;
+		}
 		#else
 		__cairo = null;
 		#end
@@ -1697,6 +1701,7 @@ import js.html.CanvasRenderingContext2D;
 
 		if (px > __bounds.x && py > __bounds.y && __bounds.contains(px, py))
 		{
+			/*
 			if (shapeFlag)
 			{
 				#if (js && html5)
@@ -1705,6 +1710,7 @@ import js.html.CanvasRenderingContext2D;
 				return CairoGraphics.hitTest(this, px, py);
 				#end
 			}
+			*/
 
 			return true;
 		}
@@ -1799,7 +1805,16 @@ import js.html.CanvasRenderingContext2D;
 
 	@:noCompletion private function __readGraphicsData(graphicsData:Vector<IGraphicsData>):Void
 	{
-		var data = new DrawCommandReader(__commands);
+		if (__reader == null)
+		{
+			__reader = new DrawCommandReader(__commands);
+		}
+		else
+		{
+			__reader.reset();
+			__reader.buffer = __commands;
+		}
+
 		var path:GraphicsPath = null;
 		var stroke:GraphicsStroke;
 
@@ -1824,81 +1839,81 @@ import js.html.CanvasRenderingContext2D;
 			switch (type)
 			{
 				case CUBIC_CURVE_TO:
-					var c = data.readCubicCurveTo();
+					var c = __reader.readCubicCurveTo();
 					path.cubicCurveTo(c.controlX1, c.controlY1, c.controlX2, c.controlY2, c.anchorX, c.anchorY);
 
 				case CURVE_TO:
-					var c = data.readCurveTo();
+					var c = __reader.readCurveTo();
 					path.curveTo(c.controlX, c.controlY, c.anchorX, c.anchorY);
 
 				case LINE_TO:
-					var c = data.readLineTo();
+					var c = __reader.readLineTo();
 					path.lineTo(c.x, c.y);
 
 				case MOVE_TO:
-					var c = data.readMoveTo();
+					var c = __reader.readMoveTo();
 					path.moveTo(c.x, c.y);
 
 				case DRAW_CIRCLE:
-					var c = data.readDrawCircle();
+					var c = __reader.readDrawCircle();
 					path.__drawCircle(c.x, c.y, c.radius);
 
 				case DRAW_ELLIPSE:
-					var c = data.readDrawEllipse();
+					var c = __reader.readDrawEllipse();
 					path.__drawEllipse(c.x, c.y, c.width, c.height);
 
 				case DRAW_RECT:
-					var c = data.readDrawRect();
+					var c = __reader.readDrawRect();
 					path.__drawRect(c.x, c.y, c.width, c.height);
 
 				case DRAW_ROUND_RECT:
-					var c = data.readDrawRoundRect();
+					var c = __reader.readDrawRoundRect();
 					path.__drawRoundRect(c.x, c.y, c.width, c.height, c.ellipseWidth, c.ellipseHeight != null ? c.ellipseHeight : c.ellipseWidth);
 
 				case LINE_GRADIENT_STYLE:
 					// TODO
 
-					var c = data.readLineGradientStyle();
+					var c = __reader.readLineGradientStyle();
 				// stroke = new GraphicsStroke (c.thickness, c.pixelHinting, c.scaleMode, c.caps, c.joints, c.miterLimit);
-				// stroke.fill = new GraphicsGradientFill (c.type, c.colors, c.alphas, c.ratios, c.matrix, c.spreadMethod, c.interpolationMethod, c.focalPointRatio);
+				// stroke.fill = new GraphicsGradientFill (c.type, c.colors, c.alphas, c.ratios, c.matrix.clone(), c.spreadMethod, c.interpolationMethod, c.focalPointRatio);
 				// graphicsData.push (stroke);
 
 				case LINE_BITMAP_STYLE:
 					// TODO
 
-					var c = data.readLineBitmapStyle();
+					var c = __reader.readLineBitmapStyle();
 					path = null;
 				// stroke = new GraphicsStroke (c.thickness, c.pixelHinting, c.scaleMode, c.caps, c.joints, c.miterLimit);
-				// stroke.fill = new GraphicsBitmapFill (c.bitmap, c.matrix, c.repeat, c.smooth);
+				// stroke.fill = new GraphicsBitmapFill (c.bitmap, c.matrix.clone(), c.repeat, c.smooth);
 				// graphicsData.push (stroke);
 
 				case LINE_STYLE:
-					var c = data.readLineStyle();
+					var c = __reader.readLineStyle();
 					stroke = new GraphicsStroke(c.thickness, c.pixelHinting, c.scaleMode, c.caps, c.joints, c.miterLimit);
 					stroke.fill = new GraphicsSolidFill(c.color, c.alpha);
 					graphicsData.push(stroke);
 
 				case END_FILL:
-					data.readEndFill();
+					__reader.readEndFill();
 					graphicsData.push(new GraphicsEndFill());
 
 				case BEGIN_BITMAP_FILL:
-					var c = data.readBeginBitmapFill();
-					graphicsData.push(new GraphicsBitmapFill(c.bitmap, c.matrix, c.repeat, c.smooth));
+					var c = __reader.readBeginBitmapFill();
+					graphicsData.push(new GraphicsBitmapFill(c.bitmap, c.matrix.clone(), c.repeat, c.smooth));
 
 				case BEGIN_FILL:
-					var c = data.readBeginFill();
-					graphicsData.push(new GraphicsSolidFill(c.color, 1));
+					var c = __reader.readBeginFill();
+					graphicsData.push(new GraphicsSolidFill(c.color, c.alpha));
 
 				case BEGIN_GRADIENT_FILL:
-					var c = data.readBeginGradientFill();
-					graphicsData.push(new GraphicsGradientFill(c.type, c.colors, c.alphas, c.ratios, c.matrix, c.spreadMethod, c.interpolationMethod,
+					var c = __reader.readBeginGradientFill();
+					graphicsData.push(new GraphicsGradientFill(c.type, c.colors, c.alphas, c.ratios, c.matrix.clone(), c.spreadMethod, c.interpolationMethod,
 						c.focalPointRatio));
 
 				case BEGIN_SHADER_FILL:
 
 				default:
-					data.skip(type);
+					__reader.skip(type);
 			}
 		}
 
@@ -1910,14 +1925,27 @@ import js.html.CanvasRenderingContext2D;
 
 	@:noCompletion private function __update(displayMatrix:Matrix, pixelRatio:Float):Void
 	{
-		if (__bounds == null || __bounds.width <= 0 || __bounds.height <= 0) return;
+		if (__bounds == null || __bounds.width <= 0 || __bounds.height <= 0)
+		{
+			if (__width >= 1 || __height >= 1) __dirty = true;
+			__width = 0;
+			__height = 0;
+			return;
+		}
 
 		var parentTransform = __owner.__renderTransform;
 		if (parentTransform == null) return;
 
 		var scaleX = pixelRatio, scaleY = pixelRatio;
 
-		if (__owner.__worldScale9Grid == null)
+		#if (openfl_legacy_scale9grid && lime_cairo && !cairo && !openfl_force_hw_graphics && !force_hw_graphics)
+		var calculateScale = __owner.__worldScale9Grid == null;
+		#elseif (openfl_legacy_scale9grid && lime_canvas && !canvas && !openfl_force_hw_graphics && !force_hw_graphics)
+		var calculateScale = __owner.__worldScale9Grid == null;
+		#else
+		var calculateScale = true;
+		#end
+		if (calculateScale)
 		{
 			if (parentTransform.b == 0)
 			{
@@ -1957,15 +1985,18 @@ import js.html.CanvasRenderingContext2D;
 					scaleY *= Math.sqrt(displayMatrix.c * displayMatrix.c + displayMatrix.d * displayMatrix.d);
 				}
 			}
-
-			#if openfl_disable_graphics_upscaling
-			if (scaleX > 1) scaleX = 1;
-			if (scaleY > 1) scaleY = 1;
-			#end
 		}
 
-		var width = __bounds.width * scaleX;
-		var height = __bounds.height * scaleY;
+		#if openfl_disable_graphics_upscaling
+		if (__owner.__worldScale9Grid == null)
+		{
+			if (scaleX > 1) scaleX = 1;
+			if (scaleY > 1) scaleY = 1;
+		}
+		#end
+
+		var width = Math.abs(__bounds.width * scaleX);
+		var height = Math.abs(__bounds.height * scaleY);
 
 		if (width < 1 || height < 1)
 		{
@@ -2078,6 +2109,3 @@ import js.html.CanvasRenderingContext2D;
 		return __dirty = value;
 	}
 }
-#else
-typedef Graphics = flash.display.Graphics;
-#end

@@ -1,16 +1,11 @@
 package openfl.system;
 
-#if !flash
 #if lime
 import lime.system.Clipboard;
 import lime.system.System as LimeSystem;
 #end
-#if neko
-import neko.vm.Gc;
-#elseif cpp
+#if cpp
 import cpp.vm.Gc;
-#elseif hl
-import hl.Gc;
 #end
 
 /**
@@ -25,10 +20,6 @@ import hl.Gc;
 	This class contains only static methods and properties. You cannot
 	create new instances of the System class.
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @:final class System
 {
 	#if false
@@ -147,26 +138,6 @@ import hl.Gc;
 	**/
 	@:noCompletion @:dox(hide) public static var vmVersion(get, never):String;
 
-	#if openfljs
-	@:noCompletion private static function __init__()
-	{
-		untyped Object.defineProperties(System, {
-			"totalMemory": {
-				get: function()
-				{
-					return System.get_totalMemory();
-				}
-			},
-			"vmVersion": {
-				get: function()
-				{
-					return System.get_vmVersion();
-				}
-			},
-		});
-	}
-	#end
-
 	/**
 		Makes the specified XML object immediately available for garbage
 		collection. This method will remove parent and child connections
@@ -212,10 +183,8 @@ import hl.Gc;
 	**/
 	public static function gc():Void
 	{
-		#if (cpp || neko)
+		#if cpp
 		return Gc.run(true);
-		#elseif hl
-		return Gc.major();
 		#end
 	}
 
@@ -254,7 +223,7 @@ import hl.Gc;
 	/**
 		Replaces the contents of the Clipboard with a specified text string. This
 		method works from any security context when called as a result of a user
-		event(such as a keyboard or input device event handler).
+		event (such as a keyboard or input device event handler).
 
 		This method is provided for SWF content running in Flash Player 9. It
 		allows only adding String content to the Clipboard.
@@ -276,15 +245,10 @@ import hl.Gc;
 	// Getters & Setters
 	@:noCompletion private static function get_totalMemory():Int
 	{
-		#if neko
-		return Gc.stats().heap;
-		#elseif cpp
+		#if cpp
 		return untyped __global__.__hxcpp_gc_used_bytes();
 		#elseif (js && html5)
-		return
-			untyped #if haxe4 js.Syntax.code #else __js__ #end ("(window.performance && window.performance.memory) ? window.performance.memory.usedJSHeapSize : 0");
-		#elseif hl
-		return Std.int(Gc.stats().currentMemory);
+		return untyped js.Syntax.code("(window.performance && window.performance.memory) ? window.performance.memory.usedJSHeapSize : 0");
 		#else
 		return 0;
 		#end
@@ -294,8 +258,6 @@ import hl.Gc;
 	{
 		#if cpp
 		return Gc.memInfo64(cpp.vm.Gc.MEM_INFO_USAGE);
-		#elseif hl
-		return Gc.stats().currentMemory;
 		#else
 		return System.totalMemory;
 		#end
@@ -306,6 +268,3 @@ import hl.Gc;
 		return "1.0.0";
 	}
 }
-#else
-typedef System = flash.system.System;
-#end

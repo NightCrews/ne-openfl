@@ -1,6 +1,6 @@
 package openfl.filesystem;
 
-#if (haxe4 && !flash && sys && (!flash_doc_gen || air_doc_gen))
+#if sys
 import haxe.Json;
 import haxe.Serializer;
 import haxe.Timer;
@@ -74,13 +74,10 @@ import lime.system.BackgroundWorker;
 	@see [Data formats, and choosing the read and write methods to use](https://books.openfl.org/openfl-developers-guide/working-with-the-file-system/data-formats-and-choosing-the-read-and-write-methods-to-use.html)
 	@see `openfl.filesystem.File`
 **/
+@:access(openfl.events.Event)
 @:access(openfl.utils.ByteArray)
 @:access(openfl.utils.ByteArrayData)
 @:access(openfl.filesystem.File)
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 class FileStream extends EventDispatcher implements IDataInput implements IDataOutput
 {
 	/**
@@ -266,7 +263,19 @@ class FileStream extends EventDispatcher implements IDataInput implements IDataO
 		if (__fileStreamWorker != null)
 		{
 			__disposeFileStreamWorker();
-			dispatchEvent(new Event(Event.CLOSE));
+
+			#if openfl_pool_events
+			var closeEvent = Event.__pool.get();
+			closeEvent.type = Event.CLOSE;
+			#else
+			var closeEvent = new Event(Event.CLOSE);
+			#end
+
+			dispatchEvent(closeEvent);
+
+			#if openfl_pool_events
+			Event.__pool.release(closeEvent);
+			#end
 		}
 	}
 
@@ -296,7 +305,7 @@ class FileStream extends EventDispatcher implements IDataInput implements IDataO
 
 		@see https://books.openfl.org/openfl-developers-guide/working-with-the-file-system/initializing-a-filestream-object-and-opening-and-closing-files.html
 		@see https://books.openfl.org/openfl-developers-guide/working-with-the-file-system/filestream-open-modes.html
- 	*/
+	 */
 	public function open(file:File, fileMode:FileMode):Void
 	{
 		__file = file;
@@ -701,7 +710,10 @@ class FileStream extends EventDispatcher implements IDataInput implements IDataO
 			return result;
 		}
 
-		return readUTFBytes(length);
+		var byteArray = new ByteArray(length);
+		__input.readBytes(byteArray, 0, length);
+		byteArray.position = 0;
+		return byteArray.readMultiByte(length, charSet);
 	}
 
 	/**
@@ -1640,8 +1652,4 @@ class FileStream extends EventDispatcher implements IDataInput implements IDataO
 		return position = value;
 	}
 }
-#elseif flash
-#if air
-typedef FileStream = flash.filesystem.FileStream;
-#end
 #end

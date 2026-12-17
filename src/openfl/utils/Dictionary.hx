@@ -1,7 +1,6 @@
 package openfl.utils;
 
-#if (!flash || display)
-#if (!openfljs || !js)
+#if !js
 import haxe.ds.StringMap;
 import haxe.ds.IntMap;
 import haxe.ds.ObjectMap;
@@ -81,7 +80,6 @@ abstract Dictionary<K, V>(IMap<K, V>)
 		return this.get(key);
 	}
 
-	#if (haxe_ver >= "4.0.0")
 	/**
 		Returns an Iterator over the keys and values of this Dictionary.
 
@@ -91,7 +89,6 @@ abstract Dictionary<K, V>(IMap<K, V>)
 	{
 		return this.keyValueIterator();
 	}
-	#end
 
 	/**
 		Removes the mapping of `key` and returns `true` if such a mapping existed, `false` otherwise.
@@ -202,10 +199,6 @@ abstract Dictionary<K, V>(IMap<K, V>)
 	}
 }
 
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @SuppressWarnings("checkstyle:FieldDocComment")
 @:dox(hide) private class ClassMap<K:Class<Dynamic>, V> implements IMap<K, V>
 {
@@ -218,15 +211,12 @@ abstract Dictionary<K, V>(IMap<K, V>)
 		values = new Map();
 	}
 
-	#if haxe4
 	public function clear():Void
 	{
 		types.clear();
 		values.clear();
 	}
-	#end
 
-	#if haxe4
 	public function copy():ClassMap<K, V>
 	{
 		var copied = new ClassMap<K, V>();
@@ -234,24 +224,28 @@ abstract Dictionary<K, V>(IMap<K, V>)
 			copied.set(key, get(key));
 		return copied;
 	}
-	#end
 
 	public function exists(key:K):Bool
 	{
 		return types.exists(Type.getClassName(key));
 	}
 
+	#if haxe5
+	public function size():Int
+	{
+		return types.size();
+	}
+	#end
+
 	public function get(key:K):Null<V>
 	{
 		return values.get(Type.getClassName(key));
 	}
 
-	#if haxe4
 	@:runtime public inline function keyValueIterator():KeyValueIterator<K, V>
 	{
 		return new haxe.iterators.MapKeyValueIterator(this);
 	}
-	#end
 
 	public function keys():Iterator<K>
 	{
@@ -283,10 +277,6 @@ abstract Dictionary<K, V>(IMap<K, V>)
 	}
 }
 
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @SuppressWarnings("checkstyle:FieldDocComment")
 @:dox(hide) private class FloatMap<K:Float, V> implements IMap<K, V>
 {
@@ -299,15 +289,12 @@ abstract Dictionary<K, V>(IMap<K, V>)
 		values = new Array<V>();
 	}
 
-	#if haxe4
 	public function clear():Void
 	{
 		floatKeys = new Array<K>();
 		values = new Array<V>();
 	}
-	#end
 
-	#if haxe4
 	public function copy():FloatMap<K, V>
 	{
 		var copied = new FloatMap<K, V>();
@@ -315,12 +302,18 @@ abstract Dictionary<K, V>(IMap<K, V>)
 			copied.set(key, get(key));
 		return copied;
 	}
-	#end
 
 	public function exists(key:K):Bool
 	{
 		return indexOf(key) > -1;
 	}
+
+	#if haxe5
+	public function size():Int
+	{
+		return floatKeys.length;
+	}
+	#end
 
 	public function get(key:K):Null<V>
 	{
@@ -328,12 +321,10 @@ abstract Dictionary<K, V>(IMap<K, V>)
 		return ind > -1 ? values[ind] : null;
 	}
 
-	#if haxe4
 	@:runtime public inline function keyValueIterator():KeyValueIterator<K, V>
 	{
 		return new haxe.iterators.MapKeyValueIterator(this);
 	}
-	#end
 
 	public function keys():Iterator<K>
 	{
@@ -468,10 +459,6 @@ abstract Dictionary<K, V>(IMap<K, V>)
 	}
 }
 
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @SuppressWarnings("checkstyle:FieldDocComment")
 @:dox(hide) private class UtilsObjectMap<K:Object, V> implements IMap<K, V>
 {
@@ -482,14 +469,11 @@ abstract Dictionary<K, V>(IMap<K, V>)
 		map = new ObjectMap<{}, V>();
 	}
 
-	#if haxe4
 	public function clear():Void
 	{
 		map.clear();
 	}
-	#end
 
-	#if haxe4
 	public function copy():UtilsObjectMap<K, V>
 	{
 		var copied = new UtilsObjectMap<K, V>();
@@ -497,24 +481,28 @@ abstract Dictionary<K, V>(IMap<K, V>)
 			copied.set(key, get(key));
 		return copied;
 	}
-	#end
 
 	public function exists(key:K):Bool
 	{
 		return map.exists(cast key);
 	}
 
+	#if haxe5
+	public function size():Int
+	{
+		return map.size();
+	}
+	#end
+
 	public function get(key:K):Null<V>
 	{
 		return map.get(cast key);
 	}
 
-	#if haxe4
 	@:runtime public inline function keyValueIterator():KeyValueIterator<K, V>
 	{
 		return new haxe.iterators.MapKeyValueIterator(this);
 	}
-	#end
 
 	public function keys():Iterator<K>
 	{
@@ -543,125 +531,197 @@ abstract Dictionary<K, V>(IMap<K, V>)
 }
 #else
 @SuppressWarnings("checkstyle:FieldDocComment")
-abstract Dictionary<K, V>(Dynamic)
+abstract Dictionary<K, V>(DictionaryData<K, V>)
 {
 	public function new(weakKeys:Bool = false)
 	{
-		this = {};
+		this = new DictionaryData();
 	}
 
 	public inline function exists(key:K):Bool
 	{
-		return Reflect.hasField(this, cast key);
+		return this.exists(key);
 	}
 
 	@:arrayAccess public inline function get(key:K):V
 	{
-		return Reflect.field(this, cast key);
+		return this.get(key);
 	}
 
-	#if haxe4
 	@:runtime public inline function keyValueIterator():KeyValueIterator<K, V>
 	{
-		return new haxe.iterators.MapKeyValueIterator(this);
+		return this.keyValueIterator();
 	}
-	#end
 
 	public inline function remove(key:K):Bool
 	{
-		if (Reflect.hasField(this, cast key))
-		{
-			Reflect.deleteField(this, cast key);
-			return true;
-		}
-
-		return false;
+		return this.remove(key);
 	}
 
 	@:arrayAccess public inline function set(key:K, value:V):V
 	{
-		Reflect.setField(this, cast key, value);
+		this.set(key, value);
 		return value;
 	}
 
 	public inline function iterator():Iterator<K>
 	{
-		var fields = Reflect.fields(this);
-		if (fields != null) return cast fields.iterator();
-		return null;
+		return this.keys();
 	}
 
 	public inline function each():Iterator<V>
 	{
-		var values:Array<V> = [];
-
-		for (field in Reflect.fields(this))
-		{
-			var value:V = Reflect.field(this, field);
-			values.push(value);
-		}
-
-		return values.iterator();
+		return this.iterator();
 	}
 }
-#end
-#else
+
+@:meta(JSDynamicOverride(getMethod = "get", setMethod = "set", deleteMethod = "remove", inMethod = "exists"))
+@:meta(JSForInOverride(iteratorMethod = "keys", iteratorHasNextMethod = "hasNext", iteratorNextMethod = "next"))
+@:meta(JSForEachOverride(iteratorMethod = "iterator", iteratorHasNextMethod = "hasNext", iteratorNextMethod = "next"))
 @SuppressWarnings("checkstyle:FieldDocComment")
-abstract Dictionary<K, V>(flash.utils.Dictionary) from flash.utils.Dictionary to flash.utils.Dictionary
+@:noCompletion @:dox(hide) class DictionaryData<K, V> implements haxe.Constraints.IMap<K, V>
 {
-	public function new(weakKeys:Bool = false)
+	#if haxe4
+	@:noCompletion private var jsMap:js.lib.Map<K, V>;
+	#else
+	@:noCompletion private var objectMap:ObjectMap<K, V>;
+	#end
+
+	public inline function new(weakKeys:Bool = false)
 	{
-		this = new flash.utils.Dictionary(weakKeys);
+		#if haxe4
+		jsMap = new js.lib.Map();
+		#else
+		objectMap = new ObjectMap();
+		#end
+	}
+
+	public inline function get(key:K):V
+	{
+		#if haxe4
+		return jsMap.get(key);
+		#else
+		return objectMap.get(key);
+		#end
+	}
+
+	public inline function set(key:K, value:V):Void
+	{
+		#if haxe4
+		jsMap.set(key, value);
+		#else
+		objectMap.set(key, value);
+		#end
 	}
 
 	public inline function exists(key:K):Bool
 	{
-		return (untyped this[key] != untyped __global__["undefined"]);
+		#if haxe4
+		return jsMap.has(key);
+		#else
+		return objectMap.exists(key);
+		#end
 	}
-
-	@:arrayAccess public inline function get(key:K):V
-	{
-		return untyped this[key];
-	}
-
-	#if haxe4
-	@:runtime public inline function keyValueIterator():KeyValueIterator<K, V>
-	{
-		return new haxe.iterators.MapKeyValueIterator(untyped this);
-	}
-	#end
 
 	public inline function remove(key:K):Bool
 	{
-		var exists = (this : Dictionary<K, V>).exists(key);
-		untyped __delete__(this, key);
-		return exists;
+		#if haxe4
+		return jsMap.delete(key);
+		#else
+		return objectMap.remove(key);
+		#end
 	}
 
-	@:arrayAccess public inline function set(key:K, value:V):V
+	public inline function keys():Iterator<K>
 	{
-		return untyped this[key] = value;
-	}
-
-	public inline function iterator():Iterator<K>
-	{
-		return untyped __keys__(this).iterator();
-	}
-
-	@:analyzer(ignore) public function each():Iterator<V>
-	{
-		return untyped {
-			ref: this,
-			it: iterator(),
-			hasNext: function()
+		#if haxe4
+		#if (haxe_ver >= 4.1)
+		return new js.lib.HaxeIterator(jsMap.keys());
+		#else
+		var a = [];
+		var jsIterator = jsMap.keys();
+		while (true)
+		{
+			var next = jsIterator.next();
+			if (next.done)
 			{
-				return __this__.it.hasNext();
-			},
-			next: function()
-			{
-				return get(__this__.it.next());
+				break;
 			}
+			a.push(next.value);
 		}
+		return a.iterator();
+		#end
+		#else
+		return objectMap.keys();
+		#end
+	}
+
+	public inline function iterator():Iterator<V>
+	{
+		#if haxe4
+		#if (haxe_ver >= 4.1)
+		return new js.lib.HaxeIterator(jsMap.values());
+		#else
+		var a = [];
+		var jsIterator = jsMap.values();
+		while (true)
+		{
+			var next = jsIterator.next();
+			if (next.done)
+			{
+				break;
+			}
+			a.push(next.value);
+		}
+		return a.iterator();
+		#end
+		#else
+		return objectMap.iterator(key);
+		#end
+	}
+
+	#if haxe4
+	public inline function keyValueIterator():KeyValueIterator<K, V>
+	{
+		return new haxe.iterators.MapKeyValueIterator(this);
+	}
+	#end
+
+	#if haxe4
+	public inline function clear():Void
+	{
+		#if haxe4
+		jsMap.clear();
+		#else
+		objectMap.clear();
+		#end
+	}
+	#end
+
+	#if haxe4
+	public inline function copy():DictionaryData<K, V>
+	{
+		var copied = new DictionaryData<K, V>();
+		for (key in keys())
+			copied.set(key, get(key));
+		return copied;
+	}
+	#end
+
+	public inline function toString():String
+	{
+		var s = new StringBuf();
+		s.add("[");
+		var it = keyValueIterator();
+		for (i in it)
+		{
+			s.add(Std.string(i.key));
+			s.add(" => ");
+			s.add(Std.string(i.value));
+			if (it.hasNext()) s.add(", ");
+		}
+		s.add("]");
+		return s.toString();
 	}
 }
 #end

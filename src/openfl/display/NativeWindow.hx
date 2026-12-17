@@ -1,6 +1,6 @@
 package openfl.display;
 
-#if (!flash && sys && (!flash_doc_gen || air_doc_gen))
+#if sys
 import openfl.Lib;
 import openfl.desktop.NativeApplication;
 import openfl.display.Stage;
@@ -63,10 +63,16 @@ import openfl.geom.Point;
 	NativeWindow objects will not be garbage collected after the window
 	constructor has been called and before `close()` has been called. It is the
 	responsibility of the application to close its own windows.
+
+	Important: In OpenFL 9.5.1+, only the main application window supports hardware 
+	acceleration (OpenGL). Additional NativeWindow instances are currently limited 
+	to software rendering (Cairo) to ensure stability. This limitation applies only 
+	to non-AIR targets.
 **/
 @:access(openfl.desktop.NativeApplication)
 @:access(openfl.display.NativeWindowInitOptions)
 @:access(openfl.display.Stage)
+@:access(openfl.events.Event)
 @:access(lime.ui.Window)
 class NativeWindow extends EventDispatcher
 {
@@ -141,6 +147,7 @@ class NativeWindow extends EventDispatcher
 	@:noCompletion private var __pendingWidth:Int = 400;
 	@:noCompletion private var __pendingHeight:Int = 228;
 	#end
+	@:noCompletion private var __type:NativeWindowType = NORMAL;
 	@:noCompletion private var __closed:Bool = false;
 	@:noCompletion private var __previousX:Int;
 	@:noCompletion private var __previousY:Int;
@@ -148,16 +155,18 @@ class NativeWindow extends EventDispatcher
 	@:noCompletion private var __previousHeight:Int;
 	@:noCompletion private var __previousDisplayState:NativeWindowDisplayState;
 	@:noCompletion private var __active:Bool = false;
-	@:noCompletion private var __type:NativeWindowType = NORMAL;
+	@:noCompletion private var __ownedWindows:Vector<NativeWindow> = new Vector();
+	@:noCompletion private var __skipClosingEvent:Bool = false;
 	@:noCompletion private var __mouseButtonDown:Bool = false;
 	@:noCompletion private var __moveInProgress:Bool = false;
 	@:noCompletion private var __moveStartWindowX:Int = 0;
 	@:noCompletion private var __moveStartWindowY:Int = 0;
 	@:noCompletion private var __lastMouseDownX:Float = 0;
 	@:noCompletion private var __lastMouseDownY:Float = 0;
+	@:noCompletion private var __moveGrabOffsetX:Float = 0;
+	@:noCompletion private var __moveGrabOffsetY:Float = 0;
 	@:noCompletion private var __dragOffsetX:Float = 0;
 	@:noCompletion private var __dragOffsetY:Float = 0;
-	@:noCompletion private var __ownedWindows:Vector<NativeWindow> = new Vector();
 
 	/**
 		Creates a new NativeWindow instance and a corresponding operating system
@@ -175,6 +184,9 @@ class NativeWindow extends EventDispatcher
 		windows are created in an invisible state. To prevent changes to the
 		window from being visible, do not change the window `visible` property
 		to `true` or call `activate()` until the window changes are finished.
+
+		Note: Only the main application window supports hardware acceleration; 
+		additional windows are currently limited to software rendering.
 	**/
 	public function new(initOptions:NativeWindowInitOptions)
 	{
@@ -204,6 +216,10 @@ class NativeWindow extends EventDispatcher
 				fullscreen: false,
 				frameRate: app.window.stage.frameRate,
 				borderless: __initOptions.systemChrome == NONE,
+				context:
+				{
+					hardware:false
+				},
 				width: #if (lime < "8.1.0") 0 #else 400 #end,
 				height: #if (lime < "8.1.0") 0 #else 228 #end
 			});
@@ -223,6 +239,7 @@ class NativeWindow extends EventDispatcher
 		#end
 		__previousDisplayState = NORMAL;
 		__window.stage.nativeWindow = this;
+
 		NativeApplication.nativeApplication.__openedWindows.push(this);
 		__window.onActivate.add(window_onActivate);
 		__window.onDeactivate.add(window_onDeactivate);
@@ -230,12 +247,31 @@ class NativeWindow extends EventDispatcher
 		__window.onFocusOut.add(window_onFocusOut);
 		__window.onMove.add(window_onMove);
 		__window.onResize.add(window_onResize);
-		__window.onMouseDown.add(window_onMouseDown, false, 0x7FFFFFFF);
-		__window.onMouseUp.add(window_onMouseUp);
 		__window.onMinimize.add(window_onMinimize);
 		__window.onMaximize.add(window_onMaximize);
 		__window.onRestore.add(window_onRestore);
 		__window.onClose.add(window_onClose);
+		__window.onMouseDown.add(window_onMouseDown, 0x7FFFFFFF);
+		__window.onMouseUp.add(window_onMouseUp);
+	}
+
+	/**
+		 Reports the window `type` setting used to create this window.
+
+		The values returned by `NativeWindow.type` will be one of the constants
+		defined in the `NativeWindowType` class.
+
+		The `type` setting cannot be changed after a window is created.
+	**/
+	public var type(get, never):NativeWindowType;
+
+	@:noCompletion private function get_type():NativeWindowType
+	{
+		if (__closed)
+		{
+			throw new Error(ERROR_CLOSED, 3200);
+		}
+		return __type;
 	}
 
 	/**
@@ -249,17 +285,6 @@ class NativeWindow extends EventDispatcher
 		The stage dimensions are equal to the dimensions of the window if
 		system chrome is not used.
 	**/
-	public var type(get, never):NativeWindowType;
-
-	@:noCompletion private function get_type():NativeWindowType
-	{
-		if (__closed)
-		{
-			throw new Error(ERROR_CLOSED, 3200);
-		}
-		return __type;
-	}
-
 	public var stage(get, never):Stage;
 
 	@:noCompletion private function get_stage():Stage
@@ -597,7 +622,8 @@ class NativeWindow extends EventDispatcher
 		#if (lime < "8.1.0")
 		return __opened;
 		#else
-		return __window.visible;
+		// visible may be null instead of false in some versions of Lime
+		return __window.visible == true;
 		#end
 	}
 
@@ -992,6 +1018,7 @@ class NativeWindow extends EventDispatcher
 		{
 			throw new Error(ERROR_CLOSED, 3200);
 		}
+		__skipClosingEvent = true;
 		__window.close();
 	}
 
@@ -1099,14 +1126,6 @@ class NativeWindow extends EventDispatcher
 		}
 	}
 
-	/**
-		Returns a list of the NativeWindow objects that are owned by this
-		window.
-
-		You cannot change ownership of NativeWindows by adding or removing
-		objects from the returned vector. Window ownership cannot be changed
-		after a window is created.
-	**/
 	public function startMove():Bool
 	{
 		if (__closed)
@@ -1132,6 +1151,14 @@ class NativeWindow extends EventDispatcher
 		return true;
 	}
 
+	/**
+		Returns a list of the NativeWindow objects that are owned by this
+		window.
+
+		You cannot change ownership of NativeWindows by adding or removing
+		objects from the returned vector. Window ownership cannot be changed
+		after a window is created.
+	**/
 	public function listOwnedWindows():Vector<NativeWindow>
 	{
 		if (__closed)
@@ -1169,10 +1196,35 @@ class NativeWindow extends EventDispatcher
 
 		__active = true;
 		NativeApplication.nativeApplication.__activeWindow = this;
-		dispatchEvent(new Event(Event.ACTIVATE, false, false));
+
+		#if openfl_pool_events
+		var activateEvent = Event.__pool.get();
+		activateEvent.type = Event.ACTIVATE;
+		#else
+		var activateEvent = new Event(Event.ACTIVATE);
+		#end
+
+		dispatchEvent(activateEvent);
+
+		#if openfl_pool_events
+		Event.__pool.release(activateEvent);
+		#end
+
 		// TODO: dispatch only when the previously focused window was from
 		// a different application
-		NativeApplication.nativeApplication.dispatchEvent(new Event(Event.ACTIVATE, false, false));
+
+		#if openfl_pool_events
+		var activateEvent = Event.__pool.get();
+		activateEvent.type = Event.ACTIVATE;
+		#else
+		var activateEvent = new Event(Event.ACTIVATE);
+		#end
+
+		NativeApplication.nativeApplication.dispatchEvent(activateEvent);
+
+		#if openfl_pool_events
+		Event.__pool.release(activateEvent);
+		#end
 	}
 
 	@:noCompletion private function window_onFocusOut():Void
@@ -1183,14 +1235,42 @@ class NativeWindow extends EventDispatcher
 		}
 
 		__active = false;
+
+		__mouseButtonDown = false;
+		__stopStartMove();
+
 		if (NativeApplication.nativeApplication.__activeWindow == this)
 		{
 			NativeApplication.nativeApplication.__activeWindow = null;
 			// TODO: dispatch only when the next focused window isn't a part of
 			// this application
-			NativeApplication.nativeApplication.dispatchEvent(new Event(Event.DEACTIVATE, false, false));
+
+			#if openfl_pool_events
+			var deactivateEvent = Event.__pool.get();
+			deactivateEvent.type = Event.DEACTIVATE;
+			#else
+			var deactivateEvent = new Event(Event.DEACTIVATE);
+			#end
+
+			NativeApplication.nativeApplication.dispatchEvent(deactivateEvent);
+
+			#if openfl_pool_events
+			Event.__pool.release(deactivateEvent);
+			#end
 		}
-		dispatchEvent(new Event(Event.DEACTIVATE, false, false));
+
+		#if openfl_pool_events
+		var deactivateEvent = Event.__pool.get();
+		deactivateEvent.type = Event.DEACTIVATE;
+		#else
+		var deactivateEvent = new Event(Event.DEACTIVATE);
+		#end
+
+		dispatchEvent(deactivateEvent);
+
+		#if openfl_pool_events
+		Event.__pool.release(deactivateEvent);
+		#end
 	}
 
 	@:noCompletion private function window_onMove(x:Float, y:Float):Void
@@ -1238,6 +1318,73 @@ class NativeWindow extends EventDispatcher
 			afterDisplayState));
 	}
 
+	@:noCompletion private function window_onClose():Void
+	{
+		if (!__skipClosingEvent)
+		{
+			#if openfl_pool_events
+			var closingEvent = Event.__pool.get();
+			closingEvent.type = Event.CLOSING;
+			closingEvent.cancelable = true;
+			#else
+			var closingEvent = new Event(Event.CLOSING, false, true);
+			#end
+
+			var result = dispatchEvent(closingEvent);
+
+			#if openfl_pool_events
+			Event.__pool.release(closingEvent);
+			#end
+
+			if (!result)
+			{
+				__window.onClose.cancel();
+				return;
+			}
+		}
+
+		// all child windows are closed when their owner is closed
+		// the child windows do not dispatch Event.CLOSING
+		while (__ownedWindows.length > 0)
+		{
+			var childWindow = __ownedWindows.pop();
+			childWindow.close();
+		}
+		__closed = true;
+		__window.onFocusIn.remove(window_onFocusIn);
+		__window.onFocusOut.remove(window_onFocusOut);
+		__window.onResize.remove(window_onResize);
+		__window.onMouseDown.remove(window_onMouseDown);
+		__window.onMouseUp.remove(window_onMouseUp);
+		__stopStartMove();
+		if (__initOptions.owner != null)
+		{
+			var index = __initOptions.owner.__ownedWindows.indexOf(this);
+			if (index != -1)
+			{
+				__initOptions.owner.__ownedWindows.removeAt(index);
+			}
+		}
+		var index = NativeApplication.nativeApplication.__openedWindows.indexOf(this);
+		if (index != -1)
+		{
+			NativeApplication.nativeApplication.__openedWindows.splice(index, 1);
+		}
+
+		#if openfl_pool_events
+		var closeEvent = Event.__pool.get();
+		closeEvent.type = Event.CLOSE;
+		#else
+		var closeEvent = new Event(Event.CLOSE);
+		#end
+
+		dispatchEvent(closeEvent);
+
+		#if openfl_pool_events
+		Event.__pool.release(closeEvent);
+		#end
+	}
+
 	@:noCompletion private function window_onMouseDown(x:Float, y:Float, button:Int):Void
 	{
 		if (button == 0)
@@ -1246,6 +1393,7 @@ class NativeWindow extends EventDispatcher
 			__lastMouseDownX = x;
 			__lastMouseDownY = y;
 
+			// This is the grab point inside the window
 			__dragOffsetX = x;
 			__dragOffsetY = y;
 		}
@@ -1270,6 +1418,7 @@ class NativeWindow extends EventDispatcher
 			return;
 		}
 
+		// Mouse in global screen space
 		var globalMouseX = __window.x + x;
 		var globalMouseY = __window.y + y;
 
@@ -1302,40 +1451,5 @@ class NativeWindow extends EventDispatcher
 		__moveInProgress = false;
 		__window.onMouseMove.remove(__onStartMoveMouseMove);
 	}
-
-	@:noCompletion private function window_onClose():Void
-	{
-		// all child windows are closed when their owner is closed
-		while (__ownedWindows.length > 0)
-		{
-			var childWindow = __ownedWindows.pop();
-			childWindow.close();
-		}
-		__closed = true;
-		__window.onFocusIn.remove(window_onFocusIn);
-		__window.onFocusOut.remove(window_onFocusOut);
-		__window.onResize.remove(window_onResize);
-		__window.onMouseDown.remove(window_onMouseDown);
-		__window.onMouseUp.remove(window_onMouseUp);
-		__stopStartMove();
-		if (__initOptions.owner != null)
-		{
-			var index = __initOptions.owner.__ownedWindows.indexOf(this);
-			if (index != -1)
-			{
-				__initOptions.owner.__ownedWindows.removeAt(index);
-			}
-		}
-		var index = NativeApplication.nativeApplication.__openedWindows.indexOf(this);
-		if (index != -1)
-		{
-			NativeApplication.nativeApplication.__openedWindows.splice(index, 1);
-		}
-		dispatchEvent(new Event(Event.CLOSE));
-	}
 }
-#else
-#if air
-typedef NativeWindow = flash.display.NativeWindow;
-#end
 #end

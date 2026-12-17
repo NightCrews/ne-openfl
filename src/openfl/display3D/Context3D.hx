@@ -1,7 +1,5 @@
 package openfl.display3D;
 
-#if !flash
-import openfl.display3D.utils.UInt8Buff;
 import openfl.display3D._internal.Context3DState;
 import openfl.display3D._internal.GLBuffer;
 import openfl.display3D._internal.GLFramebuffer;
@@ -16,6 +14,7 @@ import openfl.display3D.textures.VideoTexture;
 import openfl.display.BitmapData;
 import openfl.display.Stage;
 import openfl.display.Stage3D;
+import openfl.display.OpenGLRenderer;
 import openfl.errors.Error;
 import openfl.errors.IllegalOperationError;
 import openfl.events.EventDispatcher;
@@ -27,14 +26,13 @@ import openfl.utils._internal.UInt16Array;
 import openfl.utils._internal.UInt8Array;
 import openfl.utils.AGALMiniAssembler;
 import openfl.utils.ByteArray;
-import openfl.display.OpenGLRenderer;
 #if lime
 import lime.graphics.opengl.GL;
+import lime.graphics.opengl.GLVertexArrayObject;
 import lime.graphics.Image;
 import lime.graphics.ImageBuffer;
 import lime.graphics.RenderContext;
 import lime.graphics.WebGLRenderContext;
-import lime.math.Rectangle as LimeRectangle;
 import lime.math.Vector2;
 #end
 
@@ -127,10 +125,6 @@ import lime.math.Vector2;
 	can be used on both desktop and mobile platforms, both when running in Flash Player
 	and AIR.
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @:access(openfl.display3D._internal.Context3DState)
 @:access(openfl.display3D.textures.ASTCTexture)
 @:access(openfl.display3D.textures.CubeTexture)
@@ -286,6 +280,8 @@ import lime.math.Vector2;
 	@:noCompletion private var __state:Context3DState;
 	@:noCompletion private var __vertexConstants:Float32Array;
 	@:noCompletion private var __usingComplexBlend:Bool;
+	@:noCompletion private var __tempMatrixData:Float32Array;
+	@:noCompletion private var __vao:#if lime GLVertexArrayObject #else Dynamic #end;
 
 	@:noCompletion private function new(stage:Stage, contextState:Context3DState = null, stage3D:Stage3D = null)
 	{
@@ -306,6 +302,10 @@ import lime.math.Vector2;
 		__state = new Context3DState();
 
 		#if lime
+		// Band-aid fix for OpenGL Core profile not displaying anything but black screen
+		__vao = GL.createVertexArray();
+		GL.bindVertexArray(__vao);
+
 		__vertexConstants = new Float32Array(4 * 128);
 		__fragmentConstants = new Float32Array(4 * 128);
 		__positionScale = new Float32Array([1.0, 1.0, 1.0, 1.0]);
@@ -353,9 +353,9 @@ import lime.math.Vector2;
 			#if (js && html5)
 			__glDepthStencil = gl.DEPTH_STENCIL;
 			#else
-			if (__context.type == OPENGLES && Std.parseFloat(__context.version) >= 3)
+			if (Std.parseFloat(__context.version) >= 3)
 			{
-				__glDepthStencil = __context.gles3.DEPTH24_STENCIL8;
+				__glDepthStencil = GL.DEPTH24_STENCIL8;
 			}
 			else
 			{
@@ -399,6 +399,39 @@ import lime.math.Vector2;
 			var glslVersion = gl.getParameter(gl.SHADING_LANGUAGE_VERSION);
 
 			__driverInfo = "OpenGL Vendor=" + vendor + " Version=" + version + " Renderer=" + renderer + " GLSL=" + glslVersion;
+		}
+
+		if (TextureBase.__supportsBGRA == null)
+		{
+			TextureBase.__textureInternalFormat = gl.RGBA;
+
+			#if desktop
+			TextureBase.__supportsBGRA = true;
+			TextureBase.__textureFormat = 0x80E1/*BGRA*/;
+			#elseif mobile
+			var bgraExtension:Dynamic = bgraExtension = gl.getExtension("EXT_bgra");
+			if (bgraExtension == null) bgraExtension = gl.getExtension("EXT_texture_format_BGRA8888");
+			if (bgraExtension == null) bgraExtension = gl.getExtension("APPLE_texture_format_BGRA8888");
+
+			if (bgraExtension != null)
+			{
+				TextureBase.__supportsBGRA = true;
+				TextureBase.__textureFormat = bgraExtension.BGRA_EXT;
+
+				// Note: Get rid of this when `ANGLE` is added.
+				#if (lime && !ios)
+				TextureBase.__textureInternalFormat = bgraExtension.BGRA_EXT;
+				#end
+			}
+			else
+			{
+				TextureBase.__supportsBGRA = false;
+				TextureBase.__textureFormat = gl.RGBA;
+			}
+			#else
+			TextureBase.__supportsBGRA = false;
+			TextureBase.__textureFormat = gl.RGBA;
+			#end
 		}
 
 		driverInfo = __driverInfo;
@@ -462,12 +495,14 @@ import lime.math.Vector2;
 		dispose() or because the underlying rendering hardware has been lost.
 		@throws	Error	3768: The Stage3D API may not be used during background execution.
 	**/
-	public function clear(red:Float = 0, green:Float = 0, blue:Float = 0, alpha:Float = 1, depth:Float = 1, stencil:UInt = 0, mask:UInt = Context3DClearMask.ALL):Void
+	public function clear(red:Float = 0, green:Float = 0, blue:Float = 0, alpha:Float = 1, depth:Float = 1, stencil:UInt = 0,
+			mask:UInt = Context3DClearMask.ALL):Void
 	{
-		__clear(false, red, green, blue, alpha, depth, stencil, mask);
+		inline __clear(false, red, green, blue, alpha, depth, stencil, mask);
 	}
 
-	@:noCompletion private function __clear(useScissor:Bool, red:Float = 0, green:Float = 0, blue:Float = 0, alpha:Float = 1, depth:Float = 1, stencil:UInt = 0, mask:UInt = Context3DClearMask.ALL)
+	@:noCompletion private function __clear(useScissor:Bool, red:Float = 0, green:Float = 0, blue:Float = 0, alpha:Float = 1, depth:Float = 1,
+			stencil:UInt = 0, mask:UInt = Context3DClearMask.ALL)
 	{
 		__flushGLFramebuffer();
 		__flushGLViewport();
@@ -489,11 +524,12 @@ import lime.math.Vector2;
 				|| __contextState.colorMaskBlue != true
 				|| __contextState.colorMaskAlpha != true #end)
 			{
-				gl.colorMask(true, true, true, true);
-				__contextState.colorMaskRed = true;
-				__contextState.colorMaskGreen = true;
-				__contextState.colorMaskBlue = true;
-				__contextState.colorMaskAlpha = true;
+				gl.colorMask(
+					__contextState.colorMaskRed = true,
+					__contextState.colorMaskGreen = true,
+					__contextState.colorMaskBlue = true,
+					__contextState.colorMaskAlpha = true
+				);
 			}
 
 			gl.clearColor(red, green, blue, alpha);
@@ -505,8 +541,7 @@ import lime.math.Vector2;
 
 			if (#if openfl_disable_context_cache true #else __contextState.depthMask != true #end)
 			{
-				gl.depthMask(true);
-				__contextState.depthMask = true;
+				gl.depthMask(__contextState.depthMask = true);
 			}
 
 			gl.clearDepth(depth);
@@ -518,12 +553,10 @@ import lime.math.Vector2;
 
 			if (#if openfl_disable_context_cache true #else __contextState.stencilWriteMask != 0xFF #end)
 			{
-				gl.stencilMask(0xFF);
-				__contextState.stencilWriteMask = 0xFF;
+				gl.stencilMask(__contextState.stencilWriteMask = 0xFF);
 			}
 
 			gl.clearStencil(stencil);
-			__contextState.stencilWriteMask = 0xFF;
 		}
 
 		if (clearMask == 0) return;
@@ -1140,7 +1173,7 @@ import lime.math.Vector2;
 		#if lime
 		if (destination == null) return;
 
-		var sourceRect = srcRect != null ? srcRect.__toLimeRectangle() : new LimeRectangle(0, 0, backBufferWidth, backBufferHeight);
+		var sourceRect = srcRect != null ? srcRect.__toLimeRectangle() : new lime.math.Rectangle(0, 0, backBufferWidth, backBufferHeight);
 		var destVector = destPoint != null ? destPoint.__toLimeVector2() : new Vector2();
 
 		if (__stage.context3D == this)
@@ -1163,9 +1196,10 @@ import lime.math.Vector2;
 
 			__flushGLFramebuffer();
 			__flushGLViewport();
-			//! EDITED BY NE_EO TO REDUCE GARBAGE MEMORY
-			var buffer = UInt8Buff.get(backBufferWidth * backBufferHeight * 4); // new UInt8Array(backBufferWidth * backBufferHeight * 4);
-			var data = buffer.buffer;
+
+			// TODO: Read less pixels if srcRect is smaller
+
+			var data = new UInt8Array(backBufferWidth * backBufferHeight * 4);
 			gl.readPixels(0, 0, backBufferWidth, backBufferHeight, __backBufferTexture.__format, gl.UNSIGNED_BYTE, data);
 
 			var image = new Image(new ImageBuffer(data, backBufferWidth, backBufferHeight, 32, BGRA32));
@@ -1176,8 +1210,6 @@ import lime.math.Vector2;
 				setRenderToTexture(cacheRenderToTexture, __state.renderToTextureDepthStencil, __state.renderToTextureAntiAlias,
 					__state.renderToTextureSurfaceSelector);
 			}
-
-			buffer.put();
 		}
 		#end
 	}
@@ -1288,21 +1320,12 @@ import lime.math.Vector2;
 
 		__bindGLElementArrayBuffer(indexBuffer.__id);
 
-		if (OpenGLRenderer.__coherentBlendsSupported)
-		{
-			gl.enable(0x9285); // BLEND_ADVANCED_COHERENT_KHR
-		}
-		else if (__usingComplexBlend)
+		if (!OpenGLRenderer.__coherentBlendsSupported && __usingComplexBlend)
 		{
 			gl.blendBarrier();
 		}
 
 		gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, firstIndex * 2);
-
-		if (OpenGLRenderer.__coherentBlendsSupported)
-		{
-			gl.disable(0x9285); // BLEND_ADVANCED_COHERENT_KHR
-		}
 	}
 
 	/**
@@ -2169,21 +2192,12 @@ import lime.math.Vector2;
 			__state.program.__flush();
 		}
 
-		if (OpenGLRenderer.__coherentBlendsSupported)
-		{
-			gl.enable(0x9285); // BLEND_ADVANCED_COHERENT_KHR
-		}
-		else if (__usingComplexBlend)
+		if (!OpenGLRenderer.__coherentBlendsSupported && __usingComplexBlend)
 		{
 			gl.blendBarrier();
 		}
 
 		gl.drawArrays(gl.TRIANGLES, firstIndex, count);
-
-		if (OpenGLRenderer.__coherentBlendsSupported)
-		{
-			gl.disable(0x9285); // BLEND_ADVANCED_COHERENT_KHR
-		}
 	}
 
 	@:noCompletion private function __flushGL():Void
@@ -2518,7 +2532,7 @@ import lime.math.Vector2;
 				if (__context.type == OPENGL)
 				{
 					// TODO: Cache?
-					gl.enable(gl.TEXTURE_2D);
+					gl.enable(texture.__textureTarget);
 				}
 				#end
 
@@ -2537,35 +2551,10 @@ import lime.math.Vector2;
 			{
 				gl.activeTexture(gl.TEXTURE0 + sampler + 4);
 
-				if (texture != null && texture.__alphaTexture != null)
+				__bindGLTexture2D(null);
+				if (__state.program.__agalAlphaSamplerEnabled[sampler] != null)
 				{
-					if (texture.__alphaTexture.__textureTarget == gl.TEXTURE_2D)
-					{
-						__bindGLTexture2D(texture.__alphaTexture.__getTexture());
-					}
-					else
-					{
-						__bindGLTextureCubeMap(texture.__alphaTexture.__getTexture());
-					}
-
-					texture.__alphaTexture.__setSamplerState(samplerState);
-					gl.uniform1i(__state.program.__agalAlphaSamplerEnabled[sampler].location, 1);
-
-					#if lime
-					if (__context.type == OPENGL)
-					{
-						// TODO: Cache?
-						gl.enable(gl.TEXTURE_2D);
-					}
-					#end
-				}
-				else
-				{
-					__bindGLTexture2D(null);
-					if (__state.program.__agalAlphaSamplerEnabled[sampler] != null)
-					{
-						gl.uniform1i(__state.program.__agalAlphaSamplerEnabled[sampler].location, 0);
-					}
+					gl.uniform1i(__state.program.__agalAlphaSamplerEnabled[sampler].location, 0);
 				}
 			}
 
@@ -2847,11 +2836,6 @@ import lime.math.Vector2;
 		}
 	}
 
-	@:noCompletion private inline function __glBlendBarrier():Void
-	{
-		gl.blendBarrier();
-	}
-
 	// Get & Set Methods
 	@:noCompletion private function get_enableErrorChecking():Bool
 	{
@@ -2879,6 +2863,3 @@ import lime.math.Vector2;
 		return 0;
 	}
 }
-#else
-typedef Context3D = flash.display3D.Context3D;
-#end

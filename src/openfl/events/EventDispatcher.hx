@@ -1,6 +1,5 @@
 package openfl.events;
 
-#if !flash
 /**
 	The EventDispatcher class is the base class for all classes that dispatch
 	events. The EventDispatcher class implements the IEventDispatcher interface
@@ -23,7 +22,7 @@ package openfl.events;
 
 	In general, the easiest way for a user-defined class to gain event
 	dispatching capabilities is to extend EventDispatcher. If this is
-	impossible(that is, if the class is already extending another class), you
+	impossible (that is, if the class is already extending another class), you
 	can instead implement the IEventDispatcher interface, create an
 	EventDispatcher member, and write simple hooks to route calls into the
 	aggregated EventDispatcher.
@@ -48,10 +47,6 @@ package openfl.events;
 	@see [Event listeners](https://books.openfl.org/openfl-developers-guide/handling-events/event-listeners.html)
 	@see [Handling events for display objects](https://books.openfl.org/openfl-developers-guide/display-programming/working-with-display-objects/handling-events-for-display-objects.html)
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @:access(openfl.display.Stage)
 @:access(openfl.events.Event)
 @:access(openfl.events.UncaughtErrorEvents)
@@ -119,7 +114,7 @@ class EventDispatcher implements IEventDispatcher
 		`removeEventListener()`, or memory problems could result. Event
 		listeners are not automatically removed from memory because the garbage
 		collector does not remove the listener as long as the dispatching object
-		exists(unless the `useWeakReference` parameter is set to
+		exists (unless the `useWeakReference` parameter is set to
 		`true`).
 
 		Copying an EventDispatcher instance does not copy the event listeners
@@ -135,7 +130,7 @@ class EventDispatcher implements IEventDispatcher
 
 		If an event listener is removed from a node while an event is being
 		processed on the node, it is still triggered by the current actions. After
-		it is removed, the event listener is never invoked again(unless
+		it is removed, the event listener is never invoked again (unless
 		registered again for future processing).
 
 		@param type             The type of event.
@@ -162,7 +157,7 @@ class EventDispatcher implements IEventDispatcher
 								processed in the order in which they were added.
 								The default priority is 0.
 		@param useWeakReference Determines whether the reference to the listener
-								is strong or weak. A strong reference(the
+								is strong or weak. A strong reference (the
 								default) prevents your listener from being
 								garbage-collected. A weak reference does not.
 
@@ -179,8 +174,7 @@ class EventDispatcher implements IEventDispatcher
 								it is not garbage-collected and stays
 								persistent.
 
-								Weak references are supported on some OpenFL
-								targets only, including html5, cpp, and
+								Weak reference support is limited to html5 and
 								flash/air. On other targets, this parameter is
 								ignored, and the reference will be strong instead.
 		@throws ArgumentError The `listener` specified is not a
@@ -200,11 +194,7 @@ class EventDispatcher implements IEventDispatcher
 		{
 			var list = new Array<Listener>();
 			list.push(new Listener(listener, useCapture, priority, useWeakReference));
-
-			var iterator = new DispatchIterator(list);
-
 			__eventMap.set(type, list);
-			__iterators.set(type, [iterator]);
 		}
 		else
 		{
@@ -216,12 +206,14 @@ class EventDispatcher implements IEventDispatcher
 			}
 
 			var iterators = __iterators.get(type);
-
-			for (iterator in iterators)
+			if (iterators != null)
 			{
-				if (iterator.active)
+				for (iterator in iterators)
 				{
-					iterator.copy();
+					if (iterator.active)
+					{
+						iterator.copy();
+					}
 				}
 			}
 
@@ -313,9 +305,12 @@ class EventDispatcher implements IEventDispatcher
 		{
 			if (list[i].match(listener, useCapture))
 			{
-				for (iterator in iterators)
+				if (iterators != null)
 				{
-					iterator.remove(list[i], i);
+					for (iterator in iterators)
+					{
+						iterator.remove(list[i], i);
+					}
 				}
 
 				list.splice(i, 1);
@@ -327,12 +322,6 @@ class EventDispatcher implements IEventDispatcher
 		{
 			__eventMap.remove(type);
 			__iterators.remove(type);
-		}
-
-		if (!__eventMap.iterator().hasNext())
-		{
-			__eventMap = null;
-			__iterators = null;
 		}
 	}
 
@@ -394,6 +383,13 @@ class EventDispatcher implements IEventDispatcher
 		var capture = (event.eventPhase == EventPhase.CAPTURING_PHASE);
 
 		var iterators = __iterators.get(type);
+		if (iterators == null)
+		{
+			// if this is the first time dispatching this event type,
+			// we won't have created any iterators yet
+			iterators = [new DispatchIterator(list)];
+			__iterators.set(type, iterators);
+		}
 		var iterator = iterators[0];
 
 		if (iterator.active)
@@ -497,7 +493,7 @@ class EventDispatcher implements IEventDispatcher
 			iterator.reset(list);
 		}
 
-		return !event.isDefaultPrevented();
+		return !event.__preventDefault;
 	}
 
 	@:noCompletion private function __removeAllListeners():Void
@@ -525,10 +521,6 @@ class EventDispatcher implements IEventDispatcher
 	}
 }
 
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @SuppressWarnings("checkstyle:FieldDocComment")
 @:dox(hide) private class DispatchIterator
 {
@@ -607,10 +599,6 @@ class EventDispatcher implements IEventDispatcher
 	}
 }
 
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @SuppressWarnings("checkstyle:FieldDocComment")
 private class Listener
 {
@@ -630,11 +618,7 @@ private class Listener
 		#if (js && html5)
 		if (useWeakReference && supportsWeakReference)
 		{
-			#if haxe4
 			this.weakRefCallback = untyped js.Syntax.code("new WeakRef({0})", callback);
-			#else
-			this.weakRefCallback = untyped __js__("new WeakRef")(callback);
-			#end
 		}
 		else
 		{
@@ -651,6 +635,7 @@ private class Listener
 	public function match(callback:Dynamic->Void, useCapture:Bool):Bool
 	{
 		var resolvedCallback = this.callback;
+
 		#if (js && html5)
 		if (weakRefCallback != null)
 		{
@@ -661,14 +646,7 @@ private class Listener
 			}
 		}
 		#end
-		#if hl // https://github.com/HaxeFoundation/hashlink/issues/301
-		return ((Reflect.compareMethods(resolvedCallback, callback) || Reflect.compare(resolvedCallback, callback) == 0)
-			&& this.useCapture == useCapture);
-		#else
+
 		return (Reflect.compareMethods(resolvedCallback, callback) && this.useCapture == useCapture);
-		#end
 	}
 }
-#else
-typedef EventDispatcher = flash.events.EventDispatcher;
-#end

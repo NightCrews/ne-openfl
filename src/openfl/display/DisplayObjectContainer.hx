@@ -1,6 +1,5 @@
 package openfl.display;
 
-#if !flash
 import openfl.errors.ArgumentError;
 import openfl.errors.RangeError;
 import openfl.errors.TypeError;
@@ -38,13 +37,9 @@ import openfl.Vector;
 	@see [Basics of display programming](https://books.openfl.org/openfl-developers-guide/display-programming/basics-of-display-programming.html)
 	@see [Core display classes](https://books.openfl.org/openfl-developers-guide/display-programming/core-display-classes.html)
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
-@:access(openfl.events.Event)
 @:access(openfl.display.Graphics)
 @:access(openfl.errors.Error)
+@:access(openfl.events.Event)
 @:access(openfl.geom.Point)
 @:access(openfl.geom.Matrix)
 @:access(openfl.geom.Rectangle)
@@ -101,15 +96,6 @@ class DisplayObjectContainer extends InteractiveObject
 	@:noCompletion private var __removedChildren:Vector<DisplayObject>;
 	@:noCompletion private var __tabChildren:Bool;
 
-	#if openfljs
-	@:noCompletion private static function __init__()
-	{
-		untyped Object.defineProperty(DisplayObjectContainer.prototype, "numChildren", {
-			get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_numChildren (); }")
-		});
-	}
-	#end
-
 	/**
 		Calling the `new DisplayObjectContainer()` constructor throws
 		an `ArgumentError` exception. You _can_, however, call
@@ -165,7 +151,12 @@ class DisplayObjectContainer extends InteractiveObject
 	**/
 	public function addChild(child:DisplayObject):DisplayObject
 	{
-		return addChildAt(child, numChildren);
+		return __addChildAt(child, __children.length);
+	}
+
+	@:noCompletion private function __addChild(child:DisplayObject):DisplayObject
+	{
+		return __addChildAt(child, __children.length);
 	}
 
 	/**
@@ -220,14 +211,12 @@ class DisplayObjectContainer extends InteractiveObject
 			error.errorID = 2024;
 			throw error;
 		}
-		#if ((haxe_ver >= "3.4.0") || !cpp)
 		else if (child.stage == child)
 		{
 			var error = new ArgumentError("Error #3783: A Stage object cannot be added as the child of another object.");
 			error.errorID = 3783;
 			throw error;
 		}
-		#end
 
 		if (index > __children.length || index < 0)
 		{
@@ -248,7 +237,7 @@ class DisplayObjectContainer extends InteractiveObject
 		{
 			if (child.parent != null)
 			{
-				child.parent.removeChild(child);
+				child.parent.__removeChild(child);
 			}
 
 			__children.insert(index, child);
@@ -265,36 +254,34 @@ class DisplayObjectContainer extends InteractiveObject
 			child.__setRenderDirty();
 			__setRenderDirty();
 
-			// #if !openfl_disable_event_pooling
-			// var event = Event.__pool.get();
-			// event.type = Event.ADDED;
-			// #else
-			var event = new Event(Event.ADDED);
-			// #end
-			event.bubbles = true;
+			#if openfl_pool_events
+			var addedEvent = Event.__pool.get();
+			addedEvent.type = Event.ADDED;
+			addedEvent.bubbles = true;
+			#else
+			var addedEvent = new Event(Event.ADDED, true);
+			#end
 
-			event.target = child;
+			child.__dispatchWithCapture(addedEvent);
 
-			child.__dispatchWithCapture(event);
-
-			// #if !openfl_disable_event_pooling
-			// Event.__pool.release(event);
-			// #end
+			#if openfl_pool_events
+			Event.__pool.release(addedEvent);
+			#end
 
 			if (addedToStage)
 			{
 				#if openfl_pool_events
-				event = Event.__pool.get();
-				event.type = Event.ADDED_TO_STAGE;
+				var addedToStageEvent = Event.__pool.get();
+				addedToStageEvent.type = Event.ADDED_TO_STAGE;
 				#else
-				event = new Event(Event.ADDED_TO_STAGE, false, false);
+				var addedToStageEvent = new Event(Event.ADDED_TO_STAGE);
 				#end
 
-				child.__dispatchWithCapture(event);
-				child.__dispatchChildren(event);
+				child.__dispatchWithCapture(addedToStageEvent);
+				child.__dispatchChildren(addedToStageEvent);
 
 				#if openfl_pool_events
-				Event.__pool.release(event);
+				Event.__pool.release(addedToStageEvent);
 				#end
 			}
 		}
@@ -314,7 +301,7 @@ class DisplayObjectContainer extends InteractiveObject
 
 		The `point` parameter is in the coordinate space of the
 		Stage, which may differ from the coordinate space of the display object
-		container(unless the display object container is the Stage). You can use
+		container (unless the display object container is the Stage). You can use
 		the `globalToLocal()` and the `localToGlobal()`
 		methods to convert points between these coordinate spaces.
 
@@ -425,7 +412,7 @@ class DisplayObjectContainer extends InteractiveObject
 
 	/**
 		Returns an array of objects that lie under the specified point and are
-		children(or grandchildren, and so on) of this DisplayObjectContainer
+		children (or grandchildren, and so on) of this DisplayObjectContainer
 		instance. Any child objects that are inaccessible for security reasons are
 		omitted from the returned array. To determine whether this security
 		restriction affects the returned array, call the
@@ -433,13 +420,13 @@ class DisplayObjectContainer extends InteractiveObject
 
 		The `point` parameter is in the coordinate space of the
 		Stage, which may differ from the coordinate space of the display object
-		container(unless the display object container is the Stage). You can use
+		container (unless the display object container is the Stage). You can use
 		the `globalToLocal()` and the `localToGlobal()`
 		methods to convert points between these coordinate spaces.
 
 		@param point The point under which to look.
 		@return An array of objects that lie under the specified point and are
-				children(or grandchildren, and so on) of this
+				children (or grandchildren, and so on) of this
 				DisplayObjectContainer instance.
 	**/
 	public function getObjectsUnderPoint(point:Point):Array<DisplayObject>
@@ -482,8 +469,19 @@ class DisplayObjectContainer extends InteractiveObject
 			child.__setRenderDirty();
 			__setRenderDirty();
 
-			var event = new Event(Event.REMOVED, true);
-			child.__dispatchWithCapture(event);
+			#if openfl_pool_events
+			var removedEvent = Event.__pool.get();
+			removedEvent.type = Event.REMOVED;
+			removedEvent.bubbles = true;
+			#else
+			var removedEvent = new Event(Event.REMOVED, true);
+			#end
+
+			child.__dispatchWithCapture(removedEvent);
+
+			#if openfl_pool_events
+			Event.__pool.release(removedEvent);
+			#end
 
 			if (stage != null)
 			{
@@ -492,9 +490,20 @@ class DisplayObjectContainer extends InteractiveObject
 					stage.focus = null;
 				}
 
-				var event = new Event(Event.REMOVED_FROM_STAGE, false, false);
-				child.__dispatchWithCapture(event);
-				child.__dispatchChildren(event);
+				#if openfl_pool_events
+				var removedFromStageEvent = Event.__pool.get();
+				removedFromStageEvent.type = Event.REMOVED_FROM_STAGE;
+				#else
+				var removedFromStageEvent = new Event(Event.REMOVED_FROM_STAGE);
+				#end
+
+				child.__dispatchWithCapture(removedFromStageEvent);
+				child.__dispatchChildren(removedFromStageEvent);
+
+				#if openfl_pool_events
+				Event.__pool.release(removedFromStageEvent);
+				#end
+
 				child.__setStageReference(null);
 			}
 
@@ -538,7 +547,8 @@ class DisplayObjectContainer extends InteractiveObject
 	{
 		if (index >= 0 && index < __children.length)
 		{
-			return removeChild(__children[index]);
+			// don't call removeChild() directly because it might be overridden
+			return __removeChild(__children[index]);
 		}
 
 		return null;
@@ -579,7 +589,7 @@ class DisplayObjectContainer extends InteractiveObject
 		var numRemovals = endIndex - beginIndex;
 		while (numRemovals >= 0)
 		{
-			removeChildAt(beginIndex);
+			__removeChildAt(beginIndex);
 			numRemovals--;
 		}
 	}
@@ -743,7 +753,7 @@ class DisplayObjectContainer extends InteractiveObject
 		}
 	}
 
-	@:noCompletion private override function __enterFrame(deltaTime:Int):Void
+	@:noCompletion private override function __enterFrame(deltaTime:Float):Void
 	{
 		for (child in __children)
 		{
@@ -761,7 +771,10 @@ class DisplayObjectContainer extends InteractiveObject
 
 		for (child in __children)
 		{
-			if (child.__scaleX == 0 || child.__scaleY == 0) continue;
+			// unlike visual bounds, we cannot skip children with zero scale on
+			// just 1 axis. A child with scaleY == 0 may still have width that
+			// we cannot ignore.
+			if (child.__scaleX == 0 && child.__scaleY == 0) continue;
 
 			DisplayObject.__calculateAbsoluteTransform(child.__transform, matrix, childWorldTransform);
 
@@ -1032,12 +1045,21 @@ class DisplayObjectContainer extends InteractiveObject
 		{
 			__tabChildren = value;
 
-			dispatchEvent(new Event(Event.TAB_CHILDREN_CHANGE, true, false));
+			#if openfl_pool_events
+			var tabChildrenChangeEvent = Event.__pool.get();
+			tabChildrenChangeEvent.type = Event.TAB_CHILDREN_CHANGE;
+			tabChildrenChangeEvent.bubbles = true;
+			#else
+			var tabChildrenChangeEvent = new Event(Event.TAB_CHILDREN_CHANGE, true);
+			#end
+
+			dispatchEvent(tabChildrenChangeEvent);
+
+			#if openfl_pool_events
+			Event.__pool.release(tabChildrenChangeEvent);
+			#end
 		}
 
 		return __tabChildren;
 	}
 }
-#else
-typedef DisplayObjectContainer = flash.display.DisplayObjectContainer;
-#end

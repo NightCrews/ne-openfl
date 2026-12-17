@@ -1,6 +1,5 @@
 package openfl.display._internal;
 
-#if !flash
 import openfl.display.BitmapData;
 import openfl.display.BlendMode;
 import openfl.display.CapsStyle;
@@ -14,16 +13,10 @@ import openfl.display3D.Context3DCompareMode;
 import openfl.geom.Matrix;
 import openfl.Vector;
 
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @:allow(openfl.display._internal.DrawCommandReader)
 @SuppressWarnings("checkstyle:FieldDocComment")
 class DrawCommandBuffer
 {
-	private static var empty:DrawCommandBuffer = new DrawCommandBuffer();
-
 	public var length(get, never):Int;
 	public var types:Array<DrawCommandType>;
 
@@ -37,23 +30,14 @@ class DrawCommandBuffer
 
 	public function new()
 	{
-		if (empty == null)
-		{
-			types = [];
+		types = [];
 
-			b = [];
-			i = [];
-			f = [];
-			o = [];
-			ff = [];
-			ii = [];
-
-			copyOnWrite = true;
-		}
-		else
-		{
-			clear();
-		}
+		b = [];
+		i = [];
+		f = [];
+		o = [];
+		ff = [];
+		ii = [];
 	}
 
 	public function append(other:DrawCommandBuffer):DrawCommandBuffer
@@ -132,9 +116,6 @@ class DrawCommandBuffer
 				case MOVE_TO:
 					var c = data.readMoveTo();
 					moveTo(c.x, c.y);
-				case OVERRIDE_DEPTH_TEST:
-					var c = data.readOverrideDepthTest();
-					overrideDepthTest(c.depthTest, c.compareMode);
 				case OVERRIDE_MATRIX:
 					var c = data.readOverrideMatrix();
 					overrideMatrix(c.matrix);
@@ -144,6 +125,9 @@ class DrawCommandBuffer
 				case WINDING_NON_ZERO:
 					var c = data.readWindingNonZero();
 					windingNonZero();
+				case OVERRIDE_DEPTH_TEST:
+					var c = data.readOverrideDepthTest();
+					overrideDepthTest(c.depthTest, c.compareMode);
 				default:
 			}
 		}
@@ -152,62 +136,16 @@ class DrawCommandBuffer
 		return other;
 	}
 
-	public function beginBitmapFill(bitmap:BitmapData, matrix:Matrix, repeat:Bool, smooth:Bool):Void
-	{
-		prepareWrite();
-
-		types.push(BEGIN_BITMAP_FILL);
-		o.push(bitmap);
-		o.push(matrix);
-		b.push(repeat);
-		b.push(smooth);
-	}
-
-	public function beginFill(color:Int, alpha:Float):Void
-	{
-		prepareWrite();
-
-		types.push(BEGIN_FILL);
-		i.push(color);
-		f.push(alpha);
-	}
-
-	public function beginGradientFill(type:GradientType, colors:Array<Int>, alphas:Array<Float>, ratios:Array<Int>, matrix:Matrix, spreadMethod:SpreadMethod,
-			interpolationMethod:InterpolationMethod, focalPointRatio:Float):Void
-	{
-		prepareWrite();
-
-		types.push(BEGIN_GRADIENT_FILL);
-		o.push(type);
-		ii.push(colors);
-		ff.push(alphas);
-		ii.push(ratios);
-		o.push(matrix);
-		o.push(spreadMethod);
-		o.push(interpolationMethod);
-		f.push(focalPointRatio);
-	}
-
-	public function beginShaderFill(shaderBuffer:ShaderBuffer):Void
-	{
-		prepareWrite();
-
-		types.push(BEGIN_SHADER_FILL);
-		o.push(shaderBuffer);
-	}
-
 	public function clear():Void
 	{
-		types = empty.types;
+		types.resize(0);
 
-		b = empty.b;
-		i = empty.i;
-		f = empty.f;
-		o = empty.o;
-		ff = empty.ff;
-		ii = empty.ii;
-
-		copyOnWrite = true;
+		b.resize(0);
+		i.resize(0);
+		f.resize(0);
+		o.resize(0);
+		ff.resize(0);
+		ii.resize(0);
 	}
 
 	public function copy():DrawCommandBuffer
@@ -217,7 +155,97 @@ class DrawCommandBuffer
 		return copy;
 	}
 
-	public function cubicCurveTo(controlX1:Float, controlY1:Float, controlX2:Float, controlY2:Float, anchorX:Float, anchorY:Float):Void
+	public function destroy():Void
+	{
+		types = null;
+
+		b = null;
+		i = null;
+		f = null;
+		o = null;
+		ff = null;
+		ii = null;
+	}
+
+	public inline function beginBitmapFill(bitmap:BitmapData, matrix:Matrix, repeat:Bool, smooth:Bool):Void
+	{
+		prepareWrite();
+
+		types.push(BEGIN_BITMAP_FILL);
+		o.push(bitmap);
+		if (matrix != null)
+		{
+			f.push(matrix.a);
+			f.push(matrix.b);
+			f.push(matrix.c);
+			f.push(matrix.d);
+			f.push(matrix.tx);
+			f.push(matrix.ty);
+		}
+		else
+		{
+			f.push(1.0);
+			f.push(0.0);
+			f.push(0.0);
+			f.push(1.0);
+			f.push(0.0);
+			f.push(0.0);
+		}
+		b.push(repeat);
+		b.push(smooth);
+	}
+
+	public inline function beginFill(color:Int, alpha:Float):Void
+	{
+		prepareWrite();
+
+		types.push(BEGIN_FILL);
+		i.push(color);
+		f.push(alpha);
+	}
+
+	public inline function beginGradientFill(type:GradientType, colors:Array<Int>, alphas:Array<Float>, ratios:Array<Int>, matrix:Matrix, spreadMethod:SpreadMethod,
+			interpolationMethod:InterpolationMethod, focalPointRatio:Float):Void
+	{
+		prepareWrite();
+
+		types.push(BEGIN_GRADIENT_FILL);
+		o.push(type);
+		ii.push(colors);
+		ff.push(alphas);
+		ii.push(ratios);
+		if (matrix != null)
+		{
+			f.push(matrix.a);
+			f.push(matrix.b);
+			f.push(matrix.c);
+			f.push(matrix.d);
+			f.push(matrix.tx);
+			f.push(matrix.ty);
+		}
+		else
+		{
+			f.push(1.0);
+			f.push(0.0);
+			f.push(0.0);
+			f.push(1.0);
+			f.push(0.0);
+			f.push(0.0);
+		}
+		o.push(spreadMethod);
+		o.push(interpolationMethod);
+		f.push(focalPointRatio);
+	}
+
+	public inline function beginShaderFill(shaderBuffer:ShaderBuffer):Void
+	{
+		prepareWrite();
+
+		types.push(BEGIN_SHADER_FILL);
+		o.push(shaderBuffer);
+	}
+
+	public inline function cubicCurveTo(controlX1:Float, controlY1:Float, controlX2:Float, controlY2:Float, anchorX:Float, anchorY:Float):Void
 	{
 		prepareWrite();
 
@@ -230,7 +258,7 @@ class DrawCommandBuffer
 		f.push(anchorY);
 	}
 
-	public function curveTo(controlX:Float, controlY:Float, anchorX:Float, anchorY:Float):Void
+	public inline function curveTo(controlX:Float, controlY:Float, anchorX:Float, anchorY:Float):Void
 	{
 		prepareWrite();
 
@@ -241,21 +269,7 @@ class DrawCommandBuffer
 		f.push(anchorY);
 	}
 
-	public function destroy():Void
-	{
-		clear();
-
-		types = null;
-
-		b = null;
-		i = null;
-		f = null;
-		o = null;
-		ff = null;
-		ii = null;
-	}
-
-	public function drawCircle(x:Float, y:Float, radius:Float):Void
+	public inline function drawCircle(x:Float, y:Float, radius:Float):Void
 	{
 		prepareWrite();
 
@@ -265,7 +279,7 @@ class DrawCommandBuffer
 		f.push(radius);
 	}
 
-	public function drawEllipse(x:Float, y:Float, width:Float, height:Float):Void
+	public inline function drawEllipse(x:Float, y:Float, width:Float, height:Float):Void
 	{
 		prepareWrite();
 
@@ -276,7 +290,7 @@ class DrawCommandBuffer
 		f.push(height);
 	}
 
-	public function drawQuads(rects:Vector<Float>, indices:Vector<Int>, transforms:Vector<Float>):Void
+	public inline function drawQuads(rects:Vector<Float>, indices:Vector<Int>, transforms:Vector<Float>):Void
 	{
 		prepareWrite();
 
@@ -286,7 +300,7 @@ class DrawCommandBuffer
 		o.push(transforms);
 	}
 
-	public function drawRect(x:Float, y:Float, width:Float, height:Float):Void
+	public inline function drawRect(x:Float, y:Float, width:Float, height:Float):Void
 	{
 		prepareWrite();
 
@@ -297,7 +311,7 @@ class DrawCommandBuffer
 		f.push(height);
 	}
 
-	public function drawRoundRect(x:Float, y:Float, width:Float, height:Float, ellipseWidth:Float, ellipseHeight:Null<Float>):Void
+	public inline function drawRoundRect(x:Float, y:Float, width:Float, height:Float, ellipseWidth:Float, ellipseHeight:Null<Float>):Void
 	{
 		prepareWrite();
 
@@ -310,7 +324,7 @@ class DrawCommandBuffer
 		o.push(ellipseHeight);
 	}
 
-	public function drawTriangles(vertices:Vector<Float>, indices:Vector<Int>, uvtData:Vector<Float>, culling:TriangleCulling):Void
+	public inline function drawTriangles(vertices:Vector<Float>, indices:Vector<Int>, uvtData:Vector<Float>, culling:TriangleCulling):Void
 	{
 		prepareWrite();
 
@@ -321,25 +335,42 @@ class DrawCommandBuffer
 		o.push(culling);
 	}
 
-	public function endFill():Void
+	public inline function endFill():Void
 	{
 		prepareWrite();
 
 		types.push(END_FILL);
 	}
 
-	public function lineBitmapStyle(bitmap:BitmapData, matrix:Matrix, repeat:Bool, smooth:Bool):Void
+	public inline function lineBitmapStyle(bitmap:BitmapData, matrix:Matrix, repeat:Bool, smooth:Bool):Void
 	{
 		prepareWrite();
 
 		types.push(LINE_BITMAP_STYLE);
 		o.push(bitmap);
-		o.push(matrix);
+		if (matrix != null)
+		{
+			f.push(matrix.a);
+			f.push(matrix.b);
+			f.push(matrix.c);
+			f.push(matrix.d);
+			f.push(matrix.tx);
+			f.push(matrix.ty);
+		}
+		else
+		{
+			f.push(1.0);
+			f.push(0.0);
+			f.push(0.0);
+			f.push(1.0);
+			f.push(0.0);
+			f.push(0.0);
+		}
 		b.push(repeat);
 		b.push(smooth);
 	}
 
-	public function lineGradientStyle(type:GradientType, colors:Array<Int>, alphas:Array<Float>, ratios:Array<Int>, matrix:Matrix, spreadMethod:SpreadMethod,
+	public inline function lineGradientStyle(type:GradientType, colors:Array<Int>, alphas:Array<Float>, ratios:Array<Int>, matrix:Matrix, spreadMethod:SpreadMethod,
 			interpolationMethod:InterpolationMethod, focalPointRatio:Float):Void
 	{
 		prepareWrite();
@@ -349,13 +380,30 @@ class DrawCommandBuffer
 		ii.push(colors);
 		ff.push(alphas);
 		ii.push(ratios);
-		o.push(matrix);
+		if (matrix != null)
+		{
+			f.push(matrix.a);
+			f.push(matrix.b);
+			f.push(matrix.c);
+			f.push(matrix.d);
+			f.push(matrix.tx);
+			f.push(matrix.ty);
+		}
+		else
+		{
+			f.push(1.0);
+			f.push(0.0);
+			f.push(0.0);
+			f.push(1.0);
+			f.push(0.0);
+			f.push(0.0);
+		}
 		o.push(spreadMethod);
 		o.push(interpolationMethod);
 		f.push(focalPointRatio);
 	}
 
-	public function lineStyle(thickness:Null<Float>, color:Int, alpha:Float, pixelHinting:Bool, scaleMode:LineScaleMode, caps:CapsStyle, joints:JointStyle,
+	public inline function lineStyle(thickness:Null<Float>, color:Int, alpha:Float, pixelHinting:Bool, scaleMode:LineScaleMode, caps:CapsStyle, joints:JointStyle,
 			miterLimit:Float):Void
 	{
 		prepareWrite();
@@ -371,7 +419,7 @@ class DrawCommandBuffer
 		f.push(miterLimit);
 	}
 
-	public function lineTo(x:Float, y:Float):Void
+	public inline function lineTo(x:Float, y:Float):Void
 	{
 		prepareWrite();
 
@@ -380,7 +428,7 @@ class DrawCommandBuffer
 		f.push(y);
 	}
 
-	public function moveTo(x:Float, y:Float):Void
+	public inline function moveTo(x:Float, y:Float):Void
 	{
 		prepareWrite();
 
@@ -389,7 +437,63 @@ class DrawCommandBuffer
 		f.push(y);
 	}
 
-	private function prepareWrite():Void
+	public inline function overrideBlendMode(blendMode:BlendMode):Void
+	{
+		prepareWrite();
+
+		types.push(OVERRIDE_BLEND_MODE);
+		o.push(blendMode);
+	}
+
+	public inline function overrideMatrix(matrix:Matrix):Void
+	{
+		prepareWrite();
+
+		types.push(OVERRIDE_MATRIX);
+		if (matrix != null)
+		{
+			f.push(matrix.a);
+			f.push(matrix.b);
+			f.push(matrix.c);
+			f.push(matrix.d);
+			f.push(matrix.tx);
+			f.push(matrix.ty);
+		}
+		else
+		{
+			f.push(1.0);
+			f.push(0.0);
+			f.push(0.0);
+			f.push(1.0);
+			f.push(0.0);
+			f.push(0.0);
+		}
+	}
+
+	public inline function windingEvenOdd():Void
+	{
+		prepareWrite();
+
+		types.push(WINDING_EVEN_ODD);
+	}
+
+	public inline function windingNonZero():Void
+	{
+		prepareWrite();
+
+		types.push(WINDING_NON_ZERO);
+	}
+
+	public inline function overrideDepthTest(depthTest:Bool, compareMode:Context3DCompareMode):Void
+	{
+		prepareWrite();
+
+		types.push(OVERRIDE_DEPTH_TEST);
+		b.push(depthTest);
+		o.push(compareMode);
+	}
+
+	private inline function prepareWrite():Void
 	{
 		if (copyOnWrite)
 		{
@@ -405,49 +509,9 @@ class DrawCommandBuffer
 		}
 	}
 
-	public function overrideBlendMode(blendMode:BlendMode):Void
-	{
-		prepareWrite();
-
-		types.push(OVERRIDE_BLEND_MODE);
-		o.push(blendMode);
-	}
-
-	public function overrideDepthTest(depthTest:Bool, compareMode:Context3DCompareMode):Void
-	{
-		prepareWrite();
-
-		types.push(OVERRIDE_DEPTH_TEST);
-		b.push(depthTest);
-		o.push(compareMode);
-	}
-
-	public function overrideMatrix(matrix:Matrix):Void
-	{
-		prepareWrite();
-
-		types.push(OVERRIDE_MATRIX);
-		o.push(matrix);
-	}
-
-	public function windingEvenOdd():Void
-	{
-		prepareWrite();
-
-		types.push(WINDING_EVEN_ODD);
-	}
-
-	public function windingNonZero():Void
-	{
-		prepareWrite();
-
-		types.push(WINDING_NON_ZERO);
-	}
-
 	// Get & Set Methods
-	private function get_length():Int
+	private inline function get_length():Int
 	{
 		return types.length;
 	}
 }
-#end

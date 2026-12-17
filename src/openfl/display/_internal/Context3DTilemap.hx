@@ -1,6 +1,5 @@
 package openfl.display._internal;
 
-#if !flash
 import openfl.utils._internal.Float32Array;
 import openfl.display.BitmapData;
 import openfl.display.BlendMode;
@@ -19,10 +18,6 @@ import openfl.display._internal.stats.Context3DStats;
 import openfl.display._internal.stats.DrawCallContext;
 #end
 
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @:access(openfl.display3D.Context3D)
 @:access(openfl.display3D.VertexBuffer3D)
 @:access(openfl.display.Shader)
@@ -90,7 +85,7 @@ class Context3DTilemap
 		var roundPixels = renderer.__roundPixels;
 
 		var tiles = group.__tiles;
-		var length = group.__length;		
+		var length = group.__length;
 
 		if (isTopLevel) resizeBuffer(tilemap, numTiles + getRecursiveLength(group));
 
@@ -396,10 +391,10 @@ class Context3DTilemap
 	}
 
 	private static function getRecursiveLength(tileContainer:TileContainer):Int
-	{		
+	{
 		var tiles = tileContainer.__tiles;
 		var totalLength = 0;
-		
+
 		for (tile in tiles)
 		{
 			if (tile.__length > 0) totalLength += getRecursiveLength(cast tile);
@@ -539,7 +534,11 @@ class Context3DTilemap
 					if (tileData == null) continue;
 				}
 
-				if ((shader != currentShader)
+				var numBuffer:Int = bufferPosition - lastFlushedPosition;
+				var forceFlush:Bool = numBuffer >= 16383;
+
+				if ((forceFlush)
+					|| (shader != currentShader)
 					|| (bitmapData != currentBitmapData && currentBitmapData != null)
 					|| (currentBlendMode != blendMode))
 				{
@@ -654,4 +653,3 @@ class Context3DTilemap
 		vertexBufferData = tilemap.__buffer.vertexBufferData;
 	}
 }
-#end

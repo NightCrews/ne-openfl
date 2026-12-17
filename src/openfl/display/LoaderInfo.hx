@@ -1,6 +1,5 @@
 package openfl.display;
 
-#if !flash
 import openfl.utils.AssetLibrary;
 import openfl.events.EventDispatcher;
 import openfl.events.Event;
@@ -108,10 +107,7 @@ import js.Browser;
 
 	@see `openfl.display.Loader`
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
+@:access(openfl.events.Event)
 class LoaderInfo extends EventDispatcher
 {
 	@:noCompletion private static var __rootURL:String = #if (js && html5) (Browser.supported ? Browser.document.URL : "") #else "" #end;
@@ -142,6 +138,8 @@ class LoaderInfo extends EventDispatcher
 	**/
 	public var applicationDomain(default, null):ApplicationDomain;
 
+	public var assetLibrary(default, null):AssetLibrary;
+
 	/**
 		The bytes associated with a LoaderInfo object.
 
@@ -156,11 +154,6 @@ class LoaderInfo extends EventDispatcher
 							  For more information related to security, see the
 							  Flash Player Developer Center Topic:
 							  [Security](http://www.adobe.com/go/devnet_security_en).
-	**/
-	public var assetLibrary(default, null):AssetLibrary;
-
-	/**
-		The bytes associated with a LoaderInfo object.
 	**/
 	public var bytes(default, null):ByteArray;
 
@@ -435,7 +428,18 @@ class LoaderInfo extends EventDispatcher
 			__update(bytesLoaded, bytesTotal);
 			__completed = true;
 
-			dispatchEvent(new Event(Event.COMPLETE));
+			#if openfl_pool_events
+			var completeEvent = Event.__pool.get();
+			completeEvent.type = Event.COMPLETE;
+			#else
+			var completeEvent = new Event(Event.COMPLETE);
+			#end
+
+			dispatchEvent(completeEvent);
+
+			#if openfl_pool_events
+			Event.__pool.release(completeEvent);
+			#end
 		}
 	}
 
@@ -444,9 +448,19 @@ class LoaderInfo extends EventDispatcher
 		this.bytesLoaded = bytesLoaded;
 		this.bytesTotal = bytesTotal;
 
-		dispatchEvent(new ProgressEvent(ProgressEvent.PROGRESS, false, false, bytesLoaded, bytesTotal));
+		#if openfl_pool_events
+		var progressEvent = ProgressEvent.__pool.get();
+		progressEvent.type = ProgressEvent.PROGRESS;
+		progressEvent.bytesLoaded = bytesLoaded;
+		progressEvent.bytesTotal = bytesTotal;
+		#else
+		var progressEvent = new ProgressEvent(ProgressEvent.PROGRESS, false, false, bytesLoaded, bytesTotal);
+		#end
+
+		dispatchEvent(progressEvent);
+
+		#if openfl_pool_events
+		ProgressEvent.__pool.release(progressEvent);
+		#end
 	}
 }
-#else
-typedef LoaderInfo = flash.display.LoaderInfo;
-#end

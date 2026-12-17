@@ -1,6 +1,5 @@
 package openfl.ui;
 
-#if !flash
 import openfl.events.Event;
 import openfl.events.EventDispatcher;
 import openfl.events.EventType;
@@ -58,10 +57,7 @@ import lime.ui.GamepadButton;
 	3. Remove all of the event listeners from the remaining undetected input devices.
 	4. Repeat steps 1-3 as required to identify the rest of the undetected input devices.
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
+@:access(openfl.events.Event)
 @:access(openfl.ui.GameInputControl)
 @:access(openfl.ui.GameInputDevice)
 @:final class GameInput extends EventDispatcher
@@ -162,7 +158,19 @@ import lime.ui.GamepadButton;
 
 			var control = device.__axis.get(axis);
 			control.value = value;
-			control.dispatchEvent(new Event(Event.CHANGE));
+
+			#if openfl_pool_events
+			var changeEvent = Event.__pool.get();
+			changeEvent.type = Event.CHANGE;
+			#else
+			var changeEvent = new Event(Event.CHANGE);
+			#end
+
+			control.dispatchEvent(changeEvent);
+
+			#if openfl_pool_events
+			Event.__pool.release(changeEvent);
+			#end
 		}
 	}
 	#end
@@ -184,7 +192,19 @@ import lime.ui.GamepadButton;
 
 			var control = device.__button.get(button);
 			control.value = 1;
-			control.dispatchEvent(new Event(Event.CHANGE));
+
+			#if openfl_pool_events
+			var changeEvent = Event.__pool.get();
+			changeEvent.type = Event.CHANGE;
+			#else
+			var changeEvent = new Event(Event.CHANGE);
+			#end
+
+			control.dispatchEvent(changeEvent);
+
+			#if openfl_pool_events
+			Event.__pool.release(changeEvent);
+			#end
 		}
 	}
 	#end
@@ -206,7 +226,19 @@ import lime.ui.GamepadButton;
 
 			var control = device.__button.get(button);
 			control.value = 0;
-			control.dispatchEvent(new Event(Event.CHANGE));
+
+			#if openfl_pool_events
+			var changeEvent = Event.__pool.get();
+			changeEvent.type = Event.CHANGE;
+			#else
+			var changeEvent = new Event(Event.CHANGE);
+			#end
+
+			control.dispatchEvent(changeEvent);
+
+			#if openfl_pool_events
+			Event.__pool.release(changeEvent);
+			#end
 		}
 	}
 	#end
@@ -247,6 +279,3 @@ import lime.ui.GamepadButton;
 	}
 	#end
 }
-#else
-typedef GameInput = flash.ui.GameInput;
-#end

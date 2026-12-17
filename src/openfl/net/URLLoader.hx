@@ -1,6 +1,5 @@
 package openfl.net;
 
-#if !flash
 import haxe.io.Bytes;
 import openfl.events.Event;
 import openfl.events.EventDispatcher;
@@ -60,8 +59,8 @@ import lime.net.HTTPRequestHeader;
 							  detect and return the status code for the
 							  request.(Some browser environments may not be
 							  able to provide this information.) Note that the
-							  `httpStatus` event(if any) is sent
-							  before(and in addition to) any
+							  `httpStatus` event (if any) is sent
+							  before (and in addition to) any
 							  `complete` or `error`
 							  event.
 	@event ioError            Dispatched if a call to URLLoader.load() results
@@ -90,10 +89,7 @@ import lime.net.HTTPRequestHeader;
 	@see `openfl.net.URLRequest`
 	@see `openfl.net.URLStream`
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
+@:access(openfl.events.Event)
 class URLLoader extends EventDispatcher
 {
 	/**
@@ -197,7 +193,7 @@ class URLLoader extends EventDispatcher
 		data to the specified URL, you can set the `data` property in
 		the URLRequest object.
 
-		**Note:** If a file being loaded contains non-ASCII characters(as
+		**Note:** If a file being loaded contains non-ASCII characters (as
 		found in many non-English languages), it is recommended that you save the
 		file with UTF-8 or UTF-16 encoding as opposed to a non-Unicode format like
 		ASCII.
@@ -215,7 +211,7 @@ class URLLoader extends EventDispatcher
 		blocked ports, see "Restricting Networking APIs" in the _OpenFL
 		Developer's Guide_.
 
-		 In Flash Player 10 and later, if you use a multipart Content-Type(for
+		 In Flash Player 10 and later, if you use a multipart Content-Type (for
 		example "multipart/form-data") that contains an upload (indicated by a
 		"filename" parameter in a "content-disposition" header within the POST
 		body), the POST operation is subject to the security rules applied to
@@ -223,7 +219,7 @@ class URLLoader extends EventDispatcher
 
 		* The POST operation must be performed in response to a user-initiated
 		action, such as a mouse click or key press.
-		* If the POST operation is cross-domain(the POST target is not on the
+		* If the POST operation is cross-domain (the POST target is not on the
 		same server as the SWF file that is sending the POST request), the target
 		server must provide a URL policy file that permits cross-domain
 		access.
@@ -281,7 +277,7 @@ class URLLoader extends EventDispatcher
 								  a server outside the caller's security sandbox.
 								  This may be worked around using a policy file on
 								  the server.
-		@event securityError      A load operation attempted to load a SWZ file(a
+		@event securityError      A load operation attempted to load a SWZ file (a
 								  Adobe platform component), but the certificate
 								  is invalid or the digest does not match the
 								  component.
@@ -291,8 +287,18 @@ class URLLoader extends EventDispatcher
 	public function load(request:URLRequest):Void
 	{
 		#if (lime && !macro)
-		var openEvent:Event = new Event(Event.OPEN);
+		#if openfl_pool_events
+		var openEvent = Event.__pool.get();
+		openEvent.type = Event.OPEN;
+		#else
+		var openEvent = new Event(Event.OPEN);
+		#end
+
 		dispatchEvent(openEvent);
+
+		#if openfl_pool_events
+		Event.__pool.release(openEvent);
+		#end
 
 		if (dataFormat == BINARY)
 		{
@@ -308,8 +314,18 @@ class URLLoader extends EventDispatcher
 					__dispatchStatus();
 					this.data = data;
 
-					var event = new Event(Event.COMPLETE);
-					dispatchEvent(event);
+					#if openfl_pool_events
+					var completeEvent = Event.__pool.get();
+					completeEvent.type = Event.COMPLETE;
+					#else
+					var completeEvent = new Event(Event.COMPLETE);
+					#end
+
+					dispatchEvent(completeEvent);
+
+					#if openfl_pool_events
+					Event.__pool.release(completeEvent);
+					#end
 				});
 		}
 		else
@@ -334,8 +350,18 @@ class URLLoader extends EventDispatcher
 						this.data = data;
 					}
 
-					var event = new Event(Event.COMPLETE);
-					dispatchEvent(event);
+					#if openfl_pool_events
+					var completeEvent = Event.__pool.get();
+					completeEvent.type = Event.COMPLETE;
+					#else
+					var completeEvent = new Event(Event.COMPLETE);
+					#end
+
+					dispatchEvent(completeEvent);
+
+					#if openfl_pool_events
+					Event.__pool.release(completeEvent);
+					#end
 				});
 		}
 		#end
@@ -429,19 +455,17 @@ class URLLoader extends EventDispatcher
 
 		#if (lime && !doc_gen)
 		// some targets won't allow us to cast to HTTPRequest<Dynamic>
-		if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (__httpRequest, _HTTPRequest_Bytes))
+		if (Std.isOfType(__httpRequest, _HTTPRequest_Bytes))
 		{
 			var bytesRequest:_HTTPRequest_Bytes<Bytes> = cast __httpRequest;
 			data = bytesRequest.responseData;
 		}
-		else if (#if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (__httpRequest, _HTTPRequest_String))
+		else if (Std.isOfType(__httpRequest, _HTTPRequest_String))
 		{
 			var stringRequest:_HTTPRequest_String<String> = cast __httpRequest;
 			data = stringRequest.responseData;
 		}
 		#end
-		#if !hl
-		// can't compare a string against an integer in HashLink
 		if (error == 403)
 		{
 			var event = new SecurityErrorEvent(SecurityErrorEvent.SECURITY_ERROR);
@@ -449,7 +473,6 @@ class URLLoader extends EventDispatcher
 			dispatchEvent(event);
 		}
 		else
-		#end
 		{
 			var event = new IOErrorEvent(IOErrorEvent.IO_ERROR);
 			event.text = Std.string(error);
@@ -459,12 +482,19 @@ class URLLoader extends EventDispatcher
 
 	@:noCompletion private function httpRequest_onProgress(bytesLoaded:Int, bytesTotal:Int):Void
 	{
-		var event = new ProgressEvent(ProgressEvent.PROGRESS);
-		event.bytesLoaded = bytesLoaded;
-		event.bytesTotal = bytesTotal;
-		dispatchEvent(event);
+		#if openfl_pool_events
+		var progressEvent = ProgressEvent.__pool.get();
+		progressEvent.type = ProgressEvent.PROGRESS;
+		progressEvent.bytesLoaded = bytesLoaded;
+		progressEvent.bytesTotal = bytesTotal;
+		#else
+		var progressEvent = new ProgressEvent(ProgressEvent.PROGRESS, false, false, bytesLoaded, bytesTotal);
+		#end
+
+		dispatchEvent(progressEvent);
+
+		#if openfl_pool_events
+		ProgressEvent.__pool.release(progressEvent);
+		#end
 	}
 }
-#else
-typedef URLLoader = flash.net.URLLoader;
-#end

@@ -1,20 +1,14 @@
 package openfl.display._internal;
 
-#if !flash
 import openfl.display.BitmapData;
 import openfl.display.Shader;
 
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 class Context3DMaskShader extends Shader
 {
-	public static var opaqueBitmapData:BitmapData = new BitmapData(1, 1, false, 0);
+	@:glFragmentHeader("varying vec2 openfl_TextureCoordv;
 
-	@:glFragmentSource("varying vec2 openfl_TextureCoordv;
-
-		uniform sampler2D openfl_Texture;
+		uniform sampler2D openfl_Texture;")
+	@:glFragmentSource("#pragma header
 
 		void main(void) {
 
@@ -31,11 +25,12 @@ class Context3DMaskShader extends Shader
 			}
 
 		}")
-	@:glVertexSource("attribute vec4 openfl_Position;
+	@:glVertexHeader("attribute vec4 openfl_Position;
 		attribute vec2 openfl_TextureCoord;
 		varying vec2 openfl_TextureCoordv;
 
-		uniform mat4 openfl_Matrix;
+		uniform mat4 openfl_Matrix;")
+	@:glVertexSource("#pragma header
 
 		void main(void) {
 
@@ -49,4 +44,3 @@ class Context3DMaskShader extends Shader
 		super();
 	}
 }
-#end

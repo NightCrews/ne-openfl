@@ -1,6 +1,5 @@
 package openfl.geom;
 
-#if !flash
 import openfl.utils.ObjectPool;
 #if lime
 import lime.math.Rectangle as LimeRectangle;
@@ -53,10 +52,6 @@ import lime.math.Rectangle as LimeRectangle;
 	@see [Working with geometry](https://books.openfl.org/openfl-developers-guide/working-with-geometry/)
 	@see [Using Rectangle objects](https://books.openfl.org/openfl-developers-guide/working-with-geometry/using-rectangle-objects.html)
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 class Rectangle
 {
 	#if lime
@@ -166,42 +161,6 @@ class Rectangle
 		`top` property.
 	**/
 	public var y:Float;
-
-	#if openfljs
-	@:noCompletion private static function __init__()
-	{
-		untyped Object.defineProperties(Rectangle.prototype, {
-			"bottom": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_bottom (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_bottom (v); }")
-			},
-			"bottomRight": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_bottomRight (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_bottomRight (v); }")
-			},
-			"left": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_left (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_left (v); }")
-			},
-			"right": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_right (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_right (v); }")
-			},
-			"size": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_size (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_size (v); }")
-			},
-			"top": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_top (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_top (v); }")
-			},
-			"topLeft": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_topLeft (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_topLeft (v); }")
-			},
-		});
-	}
-	#end
 
 	/**
 		Creates a new Rectangle object with the top-left corner specified by the
@@ -547,12 +506,14 @@ class Rectangle
 	}
 
 	/**
-		Sets the members of Rectangle to the specified values
+		Sets the members of Rectangle to the specified values.
 
-		@param	xa	the values to set the rectangle to.
-		@param	ya
-		@param	widtha
-		@param	heighta
+		@param xa      The _x_ coordinate of the top-left corner of the
+					   rectangle.
+		@param ya      The _y_ coordinate of the top-left corner of the
+					   rectangle.
+		@param widtha  The width of the rectangle, in pixels.
+		@param heighta The height of the rectangle, in pixels.
 	**/
 	public function setTo(xa:Float, ya:Float, widtha:Float, heighta:Float):Void
 	{
@@ -824,6 +785,3 @@ class Rectangle
 		return p.clone();
 	}
 }
-#else
-typedef Rectangle = flash.geom.Rectangle;
-#end

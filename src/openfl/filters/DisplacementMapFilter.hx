@@ -1,6 +1,5 @@
 package openfl.filters;
 
-#if !flash
 import openfl.display.BitmapDataChannel;
 import openfl.geom.Rectangle;
 import openfl.geom.Point;
@@ -21,6 +20,7 @@ import lime.math.Vector4;
 	mottled effect to any object that inherits from the DisplayObject class,
 	such as MovieClip, SimpleButton, TextField, and Video objects, as well as
 	to BitmapData objects.
+
 	The use of filters depends on the object to which you apply the filter:
 
 	* To apply filters to a display object, use the `filters` property of the
@@ -53,16 +53,21 @@ import lime.math.Vector4;
 	`scaleX` and `scaleY` properties are set to a value other than 1.0), the
 	filter effect is not scaled. It is scaled only when the user zooms in on
 	the Stage.
+
+	@see `openfl.display.DisplayObject.filters`
+	@see `openfl.display.BitmapData.applyFilter`
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @:access(openfl.geom.Point)
 @:access(openfl.geom.Rectangle)
 @:final class DisplacementMapFilter extends BitmapFilter
 {
-	@:noCompletion private static var __displacementMapShader:DisplacementMapShader = new DisplacementMapShader();
+	@:noCompletion private static var __displacementMapShader:DisplacementMapShader;
+	@:noCompletion private static inline function __getShader():DisplacementMapShader
+	{
+		if (__displacementMapShader == null) __displacementMapShader = new DisplacementMapShader();
+		return __displacementMapShader;
+	}
+
 	private static var __matrixData:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 	private static var __offset:Array<Float> = [0.5, 0.5, 0.0, 0.0];
 
@@ -240,20 +245,22 @@ import lime.math.Vector4;
 
 	@:noCompletion private override function __initShader(renderer:DisplayObjectRenderer, pass:Int, sourceBitmapData:BitmapData):Shader
 	{
+		var shader = __getShader();
+
 		#if !macro
 		// TODO: mapX/mapY/mapU/mapV + offsets
 
 		__updateMapMatrix();
 
-		__displacementMapShader.uOffsets.value = __offset;
-		__displacementMapShader.uDisplacements.value = __matrixData;
+		shader.uOffsets.value = __offset;
+		shader.uDisplacements.value = __matrixData;
 
-		__displacementMapShader.mapTextureCoordsOffset.value = [mapPoint.x / __mapBitmap.width, mapPoint.y / __mapBitmap.height];
+		shader.mapTextureCoordsOffset.value = [mapPoint.x / __mapBitmap.width, mapPoint.y / __mapBitmap.height];
 
-		__displacementMapShader.mapTexture.input = __mapBitmap;
+		shader.mapTexture.input = __mapBitmap;
 		#end
 
-		return __displacementMapShader;
+		return shader;
 	}
 
 	@:noCompletion private function __updateMapMatrix():Void
@@ -385,23 +392,13 @@ import lime.math.Vector4;
 	}
 }
 
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 private class DisplacementMapShader extends BitmapFilterShader
 {
-	@:glFragmentSource("
+	@:glFragmentSource("#pragma header
 
-		uniform sampler2D openfl_Texture;
 		uniform sampler2D mapTexture;
-
-		uniform mat4 openfl_Matrix;
-
 		uniform vec4 uOffsets;
 		uniform mat4 uDisplacements;
-
-		varying vec2 openfl_TextureCoordV;
 		varying vec2 mapTextureCoords;
 
 		void main(void) {
@@ -447,6 +444,3 @@ private class DisplacementMapShader extends BitmapFilterShader
 		super();
 	}
 }
-#else
-typedef DisplacementMapFilter = flash.filters.DisplacementMapFilter;
-#end

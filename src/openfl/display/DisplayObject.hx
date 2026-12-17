@@ -1,6 +1,5 @@
 package openfl.display;
 
-#if !flash
 import openfl.display._internal.IBitmapDrawableType;
 import openfl.utils.ObjectPool;
 import openfl.utils._internal.Lib;
@@ -175,10 +174,6 @@ import js.html.CSSStyleDeclaration;
 	@see [Animating objects](https://books.openfl.org/openfl-developers-guide/display-programming/animating-objects.html)
 	@see [Loading display content dynamically](https://books.openfl.org/openfl-developers-guide/display-programming/loading-display-content-dynamically/)
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @:access(lime.graphics.Image)
 @:access(lime.graphics.ImageBuffer)
 @:access(openfl.display3D._internal.Context3DState)
@@ -196,7 +191,7 @@ import js.html.CSSStyleDeclaration;
 @:access(openfl.geom.Matrix)
 @:access(openfl.geom.Rectangle)
 @:access(openfl.geom.Transform)
-class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (openfl_dynamic && haxe_ver < "4.0.0") implements Dynamic<DisplayObject> #end
+class DisplayObject extends EventDispatcher implements IBitmapDrawable
 {
 	#if (openfl_enable_experimental_update_queue && !dom)
 	@:noCompletion private static var updateQueue:Array<DisplayObject> = [];
@@ -255,7 +250,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 		The following table describes the `blendMode` settings. The
 		BlendMode class defines string values you can use. The illustrations in
 		the table show `blendMode` values applied to a circular display
-		object(2) superimposed on another display object(1).
+		object (2) superimposed on another display object (1).
 
 		![Square Number 1](/images/blendMode-0a.jpg)  ![Circle Number 2](/images/blendMode-0b.jpg)
 
@@ -330,7 +325,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 		significantly faster depending on the complexity of the vector content.
 
 		The `cacheAsBitmap` property is automatically set to
-		`true` whenever you apply a filter to a display object(when
+		`true` whenever you apply a filter to a display object (when
 		its `filter` array is not empty), and if a display object has a
 		filter applied to it, `cacheAsBitmap` is reported as
 		`true` for that display object, even if you set the property to
@@ -480,7 +475,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 							  and the shader specifies an image input that isn't
 							  provided.
 		@throws ArgumentError When `filters` includes a ShaderFilter, a
-							  ByteArray or Vector.<Number> instance as a shader
+							  ByteArray or Vector<Float> instance as a shader
 							  input, and the `width` and
 							  `height` properties aren't specified for
 							  the ShaderInput object, or the specified values
@@ -497,7 +492,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 		is adjusted accordingly, as shown in the following code:
 
 		Except for TextField and Video objects, a display object with no
-		content(such as an empty sprite) has a height of 0, even if you try to
+		content (such as an empty sprite) has a height of 0, even if you try to
 		set `height` to a different value.
 
 		@see [Manipulating size and scaling objects](https://books.openfl.org/openfl-developers-guide/display-programming/manipulating-display-objects/manipulating-size-and-scaling-objects.html)
@@ -555,6 +550,20 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 	public var mask(get, set):DisplayObject;
 
 	/**
+		Obtains the meta data object of the DisplayObject instance if meta data
+		was stored alongside the the instance of this DisplayObject in the SWF
+		file through a PlaceObject4 tag.
+	**/
+	public var metaData(get, set):Dynamic;
+
+	// normal masks cannot be shared by multiple display objects, but swfs may
+	// define clipping layers, which involve depth checks where multiple display
+	// objects are allowed to be masked.
+	@:noCompletion private var clippingLayer(get, set):DisplayObject;
+
+	@:noCompletion private var __hasClippingLayer:Bool = false;
+
+	/**
 		Indicates the x coordinate of the mouse or user input device position, in
 		pixels.
 
@@ -587,12 +596,6 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 									  in the Flash authoring tool.
 	**/
 	public var name(get, set):String;
-
-	// CNE compatibility: arbitrary metadata attached to a display object.
-	@:noCompletion private var __metaData:Dynamic;
-	public var metaData(get, set):Dynamic;
-	@:noCompletion private function get_metaData():Dynamic return __metaData;
-	@:noCompletion private function set_metaData(value:Dynamic):Dynamic return __metaData = value;
 
 	/**
 		Specifies whether the display object is opaque with a certain background
@@ -643,6 +646,8 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 		@see [Traversing the display list](https://books.openfl.org/openfl-developers-guide/display-programming/working-with-display-objects/traversing-the-display-list.html)
 	**/
 	public var parent(default, null):DisplayObjectContainer;
+
+	@:noCompletion private var __root:DisplayObject;
 
 	/**
 		For a display object in a loaded SWF file, the `root` property
@@ -751,7 +756,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 		* All fills (including bitmaps, video, and gradients) are stretched to
 		fit their shapes.
 
-		If a display object is rotated, all subsequent scaling is normal(and
+		If a display object is rotated, all subsequent scaling is normal (and
 		the `scale9Grid` property is ignored).
 
 		For example, consider the following display object and a rectangle that
@@ -823,7 +828,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 		The properties of the `scrollRect` Rectangle object use the
 		display object's coordinate space and are scaled just like the overall
 		display object. The corner bounds of the cropped window on the scrolling
-		display object are the origin of the display object(0,0) and the point
+		display object are the origin of the display object (0,0) and the point
 		defined by the width and height of the rectangle. They are not centered
 		around the origin, but use the origin to define the upper-left corner of
 		the area. A scrolled display object always scrolls in whole pixel
@@ -866,10 +871,10 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 
 	/**
 		An object with properties pertaining to a display object's matrix, color
-		transform, and pixel bounds. The specific properties  -  matrix,
+		transform, and pixel bounds. The specific properties — matrix,
 		colorTransform, and three read-only properties
 		(`concatenatedMatrix`, `concatenatedColorTransform`,
-		and `pixelBounds`)  -  are described in the entry for the
+		and `pixelBounds`) — are described in the entry for the
 		Transform class.
 
 		Each of the transform object's properties is itself an object. This
@@ -918,7 +923,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 		is adjusted accordingly, as shown in the following code:
 
 		Except for TextField and Video objects, a display object with no
-		content(such as an empty sprite) has a width of 0, even if you try to set
+		content (such as an empty sprite) has a width of 0, even if you try to set
 		`width` to a different value.
 
 		@see [Manipulating size and scaling objects](https://books.openfl.org/openfl-developers-guide/display-programming/manipulating-display-objects/manipulating-size-and-scaling-objects.html)
@@ -979,6 +984,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 	@:noCompletion private var __loaderInfo:LoaderInfo;
 	@:noCompletion private var __mask:DisplayObject;
 	@:noCompletion private var __maskTarget:DisplayObject;
+	@:noCompletion private var __metaData:Dynamic;
 	@:noCompletion private var __name:String;
 	@:noCompletion private var __objectTransform:Transform;
 	@:noCompletion private var __renderable:Bool;
@@ -1018,98 +1024,6 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 	@:noCompletion private var __style:CSSStyleDeclaration;
 	#end
 
-	#if openfljs
-	@:noCompletion private static function __init__()
-	{
-		untyped Object.defineProperties(DisplayObject.prototype, {
-			"alpha": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_alpha (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_alpha (v); }")
-			},
-			"blendMode": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_blendMode (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_blendMode (v); }")
-			},
-			"cacheAsBitmap": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_cacheAsBitmap (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_cacheAsBitmap (v); }")
-			},
-			"cacheAsBitmapMatrix": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_cacheAsBitmapMatrix (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_cacheAsBitmapMatrix (v); }")
-			},
-			"filters": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_filters (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_filters (v); }")
-			},
-			"height": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_height (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_height (v); }")
-			},
-			"loaderInfo": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_loaderInfo (); }")
-			},
-			"mask": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_mask (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_mask (v); }")
-			},
-			"mouseX": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_mouseX (); }")
-			},
-			"mouseY": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_mouseY (); }")
-			},
-			"name": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_name (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_name (v); }")
-			},
-			"root": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_root (); }")
-			},
-			"rotation": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_rotation (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_rotation (v); }")
-			},
-			"scaleX": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_scaleX (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_scaleX (v); }")
-			},
-			"scaleY": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_scaleY (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_scaleY (v); }")
-			},
-			"scrollRect": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_scrollRect (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_scrollRect (v); }")
-			},
-			"shader": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_shader (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_shader (v); }")
-			},
-			"transform": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_transform (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_transform (v); }")
-			},
-			"visible": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_visible (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_visible (v); }")
-			},
-			"width": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_width (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_width (v); }")
-			},
-			"x": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_x (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_x (v); }")
-			},
-			"y": {
-				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_y (); }"),
-				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_y (v); }")
-			},
-		});
-	}
-	#end
-
 	@:noCompletion private function new()
 	{
 		super();
@@ -1140,8 +1054,9 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 		if (__initStage != null)
 		{
 			this.stage = __initStage;
+			__root = this;
 			__initStage = null;
-			this.stage.addChild(this);
+			this.stage.__addChild(this);
 		}
 	}
 
@@ -1283,7 +1198,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 
 		To use this method, first create an instance of the Point class. The
 		_x_ and _y_ values that you assign represent global coordinates
-		because they relate to the origin(0,0) of the main display area. Then
+		because they relate to the origin (0,0) of the main display area. Then
 		pass the Point instance as the parameter to the
 		`globalToLocal()` method. The method returns a new Point object
 		with _x_ and _y_ values that relate to the origin of the display
@@ -1364,7 +1279,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 		coordinates to the Stage (global) coordinates.
 
 		This method allows you to convert any given _x_ and _y_
-		coordinates from values that are relative to the origin(0,0) of a
+		coordinates from values that are relative to the origin (0,0) of a
 		specific display object (local coordinates) to values that are relative to
 		the origin of the Stage (global coordinates).
 
@@ -1434,8 +1349,18 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 		__cairo = null;
 
 		#if (js && html5)
-		__canvas = null;
-		__context = null;
+		if (__canvas != null)
+		{
+			__canvas.width = 0;
+			__canvas.height = 0;
+			__canvas = null;
+		}
+
+		if (__context != null)
+		{
+			__context.clearRect(0, 0, 0, 0);
+			__context = null;
+		}
 		#end
 
 		if (__graphics != null)
@@ -1454,20 +1379,25 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 			__cacheBitmapData.dispose();
 			__cacheBitmapData = null;
 		}
+
+		if (__cacheBitmapData2 != null)
+		{
+			__cacheBitmapData2.dispose();
+			__cacheBitmapData2 = null;
+		}
+
+		if (__cacheBitmapData3 != null)
+		{
+			__cacheBitmapData3.dispose();
+			__cacheBitmapData3 = null;
+		}
 	}
 
 	@:noCompletion private function __dispatch(event:Event):Bool
 	{
 		if (__eventMap != null && hasEventListener(event.type))
 		{
-			var result = super.__dispatchEvent(event);
-
-			if (event.__isCanceled)
-			{
-				return true;
-			}
-
-			return result;
+			return super.__dispatchEvent(event);
 		}
 
 		return true;
@@ -1478,13 +1408,14 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 	@:noCompletion private override function __dispatchEvent(event:Event):Bool
 	{
 		var parent = event.bubbles ? this.parent : null;
-		var result = super.__dispatchEvent(event);
+		var atTargetResult = super.__dispatchEvent(event);
 
 		if (event.__isCanceled)
 		{
-			return true;
+			return atTargetResult;
 		}
 
+		var bubblingResult = true;
 		if (parent != null && parent != this)
 		{
 			event.eventPhase = EventPhase.BUBBLING_PHASE;
@@ -1494,10 +1425,10 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 				event.target = this;
 			}
 
-			parent.__dispatchEvent(event);
+			bubblingResult = parent.__dispatchEvent(event);
 		}
 
-		return result;
+		return atTargetResult && bubblingResult;
 	}
 
 	@:noCompletion private function __dispatchWithCapture(event:Event):Bool
@@ -1507,13 +1438,14 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 			event.target = this;
 		}
 
+		var capturingResult = true;
 		if (parent != null)
 		{
 			event.eventPhase = CAPTURING_PHASE;
 
 			if (parent == stage)
 			{
-				parent.__dispatch(event);
+				capturingResult = parent.__dispatch(event);
 			}
 			else
 			{
@@ -1530,19 +1462,26 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 
 				for (j in 0...i)
 				{
-					stack[i - j - 1].__dispatch(event);
+					capturingResult = stack[i - j - 1].__dispatch(event) && capturingResult;
 				}
 
 				__tempStack.release(stack);
+			}
+
+			if (event.__isCanceled)
+			{
+				return capturingResult;
 			}
 		}
 
 		event.eventPhase = AT_TARGET;
 
-		return __dispatchEvent(event);
+		var atTargetResult = __dispatchEvent(event);
+
+		return capturingResult && atTargetResult;
 	}
 
-	@:noCompletion private function __enterFrame(deltaTime:Int):Void {}
+	@:noCompletion private function __enterFrame(deltaTime:Float):Void {}
 
 	@:noCompletion private function __getBounds(rect:Rectangle, matrix:Matrix):Void
 	{
@@ -1767,6 +1706,30 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 	@:noCompletion private function __setStageReference(stage:Stage):Void
 	{
 		this.stage = stage;
+
+		if (stage != null)
+		{
+			if (Lib.current == this && parent == stage)
+			{
+				__root = this;
+			}
+			else if (parent != null)
+			{
+				__root = parent.__root;
+			}
+			else if (__renderParent != null)
+			{
+				__root = __renderParent.__root;
+			}
+			else
+			{
+				__root = null;
+			}
+		}
+		else
+		{
+			__root = null;
+		}
 	}
 
 	@:noCompletion private function __setTransformDirty():Void
@@ -1954,6 +1917,39 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 		}
 	}
 
+	@:noCompletion private function __setMask(value:DisplayObject):Void
+	{
+		if (value != __mask)
+		{
+			__setTransformDirty();
+			__setRenderDirty();
+		}
+
+		if (__mask != null)
+		{
+			__mask.__isMask = false;
+			__mask.__maskTarget = null;
+			__mask.__setTransformDirty();
+			__mask.__setRenderDirty();
+		}
+
+		if (value != null)
+		{
+			value.__isMask = true;
+			value.__maskTarget = this;
+			value.__setWorldTransformInvalid();
+		}
+
+		if (__cacheBitmap != null && __cacheBitmap.clippingLayer != value)
+		{
+			// the cache bitmap should not take ownership of the mask, so take
+			// advantage of the fact that clipping layers can be shared
+			__cacheBitmap.clippingLayer = value;
+		}
+
+		__mask = value;
+	}
+
 	// Get & Set Methods
 	@:keep @:noCompletion private function get_alpha():Float
 	{
@@ -1962,8 +1958,9 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 
 	@:keep @:noCompletion private function set_alpha(value:Float):Float
 	{
-		if (value > 1.0) value = 1.0;
-		if (value < 0.0) value = 0.0;
+		if (value != value) value = 0.0; // flash converts NaN to 0.0
+		else if (value > 1.0) value = 1.0;
+		else if (value < 0.0) value = 0.0;
 
 		if (value != __alpha && !cacheAsBitmap) __setRenderDirty();
 		return __alpha = value;
@@ -2010,40 +2007,16 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 
 	@:noCompletion private function get_filters():Array<BitmapFilter>
 	{
-		if (__filters == null)
-		{
-			return new Array();
-		}
-		else
-		{
-			return __filters.copy();
-		}
+		if (__filters == null) __filters = [];
+		return __filters;
 	}
 
 	@:noCompletion private function set_filters(value:Array<BitmapFilter>):Array<BitmapFilter>
 	{
-		if (value != null && value.length > 0)
-		{
-			var clonedFilters:Array<BitmapFilter> = [];
+		__filters = value;
 
-			for (filter in value)
-			{
-				var clonedFilter:BitmapFilter = filter.clone();
-
-				clonedFilter.__renderDirty = true;
-				clonedFilters.push(clonedFilter);
-			}
-
-			__filters = clonedFilters;
-			// __updateFilters = true;
-			__setRenderDirty();
-		}
-		else if (__filters != null)
-		{
-			__filters = null;
-			// __updateFilters = false;
-			__setRenderDirty();
-		}
+		// __updateFilters = false;
+		__setRenderDirty();
 
 		return value;
 	}
@@ -2102,33 +2075,42 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 			return value;
 		}
 
-		if (value != __mask)
+		if (value != null && value.__maskTarget != null)
 		{
-			__setTransformDirty();
-			__setRenderDirty();
+			// a single mask cannot be applied to more than one display object,
+			// so if the new mask already has a target, remove the mask
+			value.__maskTarget.mask = null;
 		}
 
-		if (__mask != null)
-		{
-			__mask.__isMask = false;
-			__mask.__maskTarget = null;
-			__mask.__setTransformDirty();
-			__mask.__setRenderDirty();
-		}
+		__setMask(value);
 
-		if (value != null)
-		{
-			value.__isMask = true;
-			value.__maskTarget = this;
-			value.__setWorldTransformInvalid();
-		}
+		return __mask;
+	}
 
-		if (__cacheBitmap != null && __cacheBitmap.mask != value)
-		{
-			__cacheBitmap.mask = value;
-		}
+	@:noCompletion private function get_metaData():Dynamic
+	{
+		return __metaData;
+	}
 
-		return __mask = value;
+	@:noCompletion private function set_metaData(value:Dynamic):Dynamic
+	{
+		return __metaData = value;
+	}
+
+	@:noCompletion private function get_clippingLayer():DisplayObject
+	{
+		if (!__hasClippingLayer)
+		{
+			return null;
+		}
+		return __mask;
+	}
+
+	@:noCompletion private function set_clippingLayer(value:DisplayObject):DisplayObject
+	{
+		__hasClippingLayer = value != null;
+		__setMask(value);
+		return __mask;
 	}
 
 	@:noCompletion private function get_mouseX():Float
@@ -2159,12 +2141,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 
 	@:noCompletion private function get_root():DisplayObject
 	{
-		if (stage != null)
-		{
-			return Lib.current;
-		}
-
-		return null;
+		return __root;
 	}
 
 	@:keep @:noCompletion private function get_rotation():Float
@@ -2243,7 +2220,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 		{
 			__scaleX = value;
 
-			if (__transform.b == 0)
+			if (__rotation == 0)
 			{
 				if (value != __transform.a) __setTransformDirty();
 				__transform.a = value;
@@ -2277,7 +2254,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 		{
 			__scaleY = value;
 
-			if (__transform.c == 0)
+			if (__rotation == 0)
 			{
 				if (value != __transform.d) __setTransformDirty();
 				__transform.d = value;
@@ -2319,6 +2296,14 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 		{
 			if (__scrollRect == null) __scrollRect = new Rectangle();
 			__scrollRect.copyFrom(value);
+			if (__scrollRect.width < 0.0)
+			{
+				__scrollRect.width = 0.0;
+			}
+			if (__scrollRect.height < 0.0)
+			{
+				__scrollRect.height = 0.0;
+			}
 		}
 		else
 		{
@@ -2327,12 +2312,12 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 
 		__setTransformDirty();
 
-		if (__supportDOM)
+		if (__supportDOM || cacheAsBitmap)
 		{
 			__setRenderDirty();
 		}
 
-		return value;
+		return __scrollRect;
 	}
 
 	@:noCompletion private function get_shader():Shader
@@ -2370,7 +2355,16 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 		}
 
 		__setTransformDirty();
-		__objectTransform.matrix = value.matrix;
+
+		if (value.__hasMatrix)
+		{
+			var other = value.__displayObject.__transform;
+			__objectTransform.__setTransform(other.a, other.b, other.c, other.d, other.tx, other.ty);
+		}
+		else
+		{
+			__objectTransform.__hasMatrix = false;
+		}
 
 		if (!__objectTransform.__colorTransform.__equals(value.__colorTransform, true)
 			|| (!cacheAsBitmap && __objectTransform.__colorTransform.alphaMultiplier != value.__colorTransform.alphaMultiplier))
@@ -2432,6 +2426,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 
 	@:keep @:noCompletion private function set_x(value:Float):Float
 	{
+		if (value != value) value = 0.0; // flash converts NaN to 0.0
 		if (value != __transform.tx) __setTransformDirty();
 		return __transform.tx = value;
 	}
@@ -2443,10 +2438,8 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable #if (open
 
 	@:keep @:noCompletion private function set_y(value:Float):Float
 	{
+		if (value != value) value = 0.0; // flash converts NaN to 0.0
 		if (value != __transform.ty) __setTransformDirty();
 		return __transform.ty = value;
 	}
 }
-#else
-typedef DisplayObject = flash.display.DisplayObject;
-#end

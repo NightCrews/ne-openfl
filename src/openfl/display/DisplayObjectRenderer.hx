@@ -1,12 +1,12 @@
 package openfl.display;
 
-#if !flash
 import openfl.display._internal.Context3DGraphics;
 import openfl.display.Bitmap;
 import openfl.display.DisplayObject;
 import openfl.display.Tilemap;
 import openfl.events.EventDispatcher;
 import openfl.events.RenderEvent;
+import openfl.filters.ShaderFilter;
 import openfl.geom.ColorTransform;
 import openfl.geom.Matrix;
 import openfl.geom.Point;
@@ -19,16 +19,13 @@ import lime.graphics.RenderContext;
 import lime.graphics.RenderContextType;
 #end
 
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @:access(openfl.display._internal.Context3DGraphics)
 @:access(lime.graphics.ImageBuffer)
 @:access(openfl.display.Bitmap)
 @:access(openfl.display.BitmapData)
 @:access(openfl.display.DisplayObject)
 @:access(openfl.display.Graphics)
+@:access(openfl.display.Stage)
 @:access(openfl.display.Tilemap)
 @:access(openfl.display3D.Context3D)
 @:access(openfl.events.RenderEvent)
@@ -65,6 +62,7 @@ class DisplayObjectRenderer extends EventDispatcher
 		__pixelRatio = 1;
 		__tempColorTransform = new ColorTransform();
 		__worldAlpha = 1;
+		__blendMode = NORMAL;
 	}
 
 	@:noCompletion private function __clear():Void {}
@@ -213,6 +211,7 @@ class DisplayObjectRenderer extends EventDispatcher
 	{
 		if (displayObject == null) return false;
 		var renderer = this;
+		var allowFramebuffer = renderer.__type == OPENGL;
 
 		switch (displayObject.__drawableType)
 		{
@@ -220,19 +219,22 @@ class DisplayObjectRenderer extends EventDispatcher
 				var bitmap:Bitmap = cast displayObject;
 				// TODO: Handle filters without an intermediate draw
 				if (bitmap.__bitmapData == null
-					|| (bitmap.__filters == null #if lime && renderer.__type == OPENGL #end && bitmap.__cacheBitmap == null)) return false;
-				force = (bitmap.__bitmapData.image != null && bitmap.__bitmapData.image.version != bitmap.__imageVersion);
+					|| (bitmap.__filters == null #if lime && allowFramebuffer #end && bitmap.__cacheBitmap == null)) return false;
+				force = (bitmap.__bitmapData.image != null && bitmap.__bitmapData.image.version != bitmap.__imageVersion)
+					|| (bitmap.__bitmapData.__texture != null
+						&& !bitmap.__bitmapData.readable
+						&& bitmap.__bitmapData.__textureVersion != bitmap.__imageVersion);
 
 			case TEXT_FIELD:
 				var textField:TextField = cast displayObject;
-				if (textField.__filters == null #if lime && renderer.__type == OPENGL #end && textField.__cacheBitmap == null
+				if (textField.__filters == null #if lime && allowFramebuffer #end && textField.__cacheBitmap == null
 					&& !textField.__domRender) return false;
 				if (force) textField.__renderDirty = true;
 				force = force || textField.__dirty;
 
 			case TILEMAP:
 				var tilemap:Tilemap = cast displayObject;
-				if (tilemap.__filters == null #if lime && renderer.__type == OPENGL #end && tilemap.__cacheBitmap == null) return false;
+				if (tilemap.__filters == null #if lime && allowFramebuffer #end && tilemap.__cacheBitmap == null) return false;
 
 			default:
 		}
@@ -248,15 +250,17 @@ class DisplayObjectRenderer extends EventDispatcher
 		if (renderer.__worldColorTransform != null) colorTransform.__combine(renderer.__worldColorTransform);
 		var updated = false;
 
-		// TODO: Do not force cacheAsBitmap on OpenGL once Scale-9 is properly supported in Context3DShape
 		if (displayObject.cacheAsBitmap
-			|| (renderer.__type != OPENGL && !colorTransform.__isDefault(true))
-			|| (renderer.__type == OPENGL && displayObject.scale9Grid != null))
+			|| (!allowFramebuffer && !colorTransform.__isDefault(true) #if (openfl_legacy_scale9grid && openfl_force_gl_cacheasbitmap_for_scale9grid)
+					|| (allowFramebuffer && displayObject.scale9Grid != null) #end))
 		{
-			var rect = null;
+			var rect:Rectangle = null;
 
 			var needRender = (displayObject.__cacheBitmap == null
-				|| (displayObject.__renderDirty && (force || (displayObject.__children != null && displayObject.__children.length > 0)))
+				|| (displayObject.__renderDirty
+					&& (force
+						|| displayObject.__cacheBitmap != null
+						|| (displayObject.__children != null && displayObject.__children.length > 0)))
 				|| displayObject.opaqueBackground != displayObject.__cacheBitmapBackground);
 			var softwareDirty = needRender
 				|| (displayObject.__graphics != null && displayObject.__graphics.__softwareDirty)
@@ -268,7 +272,7 @@ class DisplayObjectRenderer extends EventDispatcher
 			if (softwareDirty || hardwareDirty)
 			{
 				#if !openfl_force_gl_cacheasbitmap
-				if (renderType == OPENGL)
+				if (allowFramebuffer)
 				{
 					if (#if !openfl_disable_gl_cacheasbitmap __shouldCacheHardware(displayObject, null) == false #else true #end)
 					{
@@ -277,12 +281,22 @@ class DisplayObjectRenderer extends EventDispatcher
 						#else
 						renderType = CAIRO;
 						#end
+						allowFramebuffer = false;
 					}
 				}
 				#end
 
-				if (softwareDirty && (renderType == CANVAS || renderType == CAIRO)) needRender = true;
-				if (hardwareDirty && renderType == OPENGL) needRender = true;
+				if (!allowFramebuffer)
+				{
+					if (softwareDirty)
+					{
+						needRender = true;
+					}
+				}
+				else if (hardwareDirty)
+				{
+					needRender = true;
+				}
 			}
 
 			var updateTransform = (needRender || !displayObject.__cacheBitmap.__worldTransform.equals(displayObject.__worldTransform));
@@ -297,10 +311,19 @@ class DisplayObjectRenderer extends EventDispatcher
 
 			if (hasFilters && !needRender)
 			{
+				var affineChanged:Bool = updateTransform
+					&& __affineChanged(displayObject.__cacheBitmap.__worldTransform, displayObject.__worldTransform);
+
 				for (filter in displayObject.__filters)
 				{
 					if (filter.__renderDirty)
 					{
+						needRender = true;
+						break;
+					}
+					if (affineChanged && __isShaderFilter(filter))
+					{
+						displayObject.__cacheBitmapData = null;
 						needRender = true;
 						break;
 					}
@@ -324,7 +347,7 @@ class DisplayObjectRenderer extends EventDispatcher
 			}
 
 			if (!needRender
-				&& renderer.__type != OPENGL
+				&& !allowFramebuffer
 				&& displayObject.__cacheBitmapData != null
 				&& displayObject.__cacheBitmapData.image != null
 				&& displayObject.__cacheBitmapData.image.version < displayObject.__cacheBitmapData.__textureVersion)
@@ -376,6 +399,13 @@ class DisplayObjectRenderer extends EventDispatcher
 				offsetX = rect.x > 0 ? Math.ceil(rect.x) : Math.floor(rect.x);
 				offsetY = rect.y > 0 ? Math.ceil(rect.y) : Math.floor(rect.y);
 
+				#if lime
+				bitmapWidth = filterWidth;
+				bitmapHeight = filterHeight;
+
+				if (!needRender) needRender = displayObject.__cacheBitmapData == null ||
+					displayObject.__cacheBitmapData.width != filterWidth || displayObject.__cacheBitmapData.height != filterHeight;
+				#else
 				if (displayObject.__cacheBitmapData != null)
 				{
 					if (filterWidth > displayObject.__cacheBitmapData.width || filterHeight > displayObject.__cacheBitmapData.height)
@@ -395,6 +425,7 @@ class DisplayObjectRenderer extends EventDispatcher
 					bitmapWidth = filterWidth;
 					bitmapHeight = filterHeight;
 				}
+				#end
 			}
 
 			if (needRender)
@@ -404,36 +435,66 @@ class DisplayObjectRenderer extends EventDispatcher
 
 				if (filterWidth >= 0.5 && filterHeight >= 0.5)
 				{
-					var needsFill = (displayObject.opaqueBackground != null
-						&& (bitmapWidth != filterWidth || bitmapHeight != filterHeight));
-					var fillColor = displayObject.opaqueBackground != null ? (0xFF << 24) | displayObject.opaqueBackground : 0;
-					var bitmapColor = needsFill ? 0 : fillColor;
-					var allowFramebuffer = (renderer.__type == OPENGL);
+					var fillColor = displayObject.opaqueBackground != null ? 0xFF000000 | displayObject.opaqueBackground : 0;
 
-					if (displayObject.__cacheBitmapData == null
-						|| bitmapWidth > displayObject.__cacheBitmapData.width
-						|| bitmapHeight > displayObject.__cacheBitmapData.height)
+					#if lime
+					if (allowFramebuffer)
 					{
-						displayObject.__cacheBitmapData = new BitmapData(bitmapWidth, bitmapHeight, true, bitmapColor);
-
 						if (displayObject.__cacheBitmap == null) displayObject.__cacheBitmap = new Bitmap();
-						displayObject.__cacheBitmap.__bitmapData = displayObject.__cacheBitmapData;
-						displayObject.__cacheBitmapRenderer = null;
+						if (displayObject.__cacheBitmapData == null)
+						{
+							displayObject.__cacheBitmapData = BitmapData.fromContext(cast(renderer, OpenGLRenderer).__context3D,
+								bitmapWidth, bitmapHeight);
+
+							displayObject.__cacheBitmap.__bitmapData = displayObject.__cacheBitmapData;
+							//displayObject.__cacheBitmapRenderer = null;
+						}
+						else if (bitmapWidth != displayObject.__cacheBitmapData.width || bitmapHeight != displayObject.__cacheBitmapData.height)
+						{
+							displayObject.__cacheBitmapData.resize(bitmapWidth, bitmapHeight);
+
+							displayObject.__cacheBitmap.__bitmapData = displayObject.__cacheBitmapData;
+							//displayObject.__cacheBitmapRenderer = null;
+						}
+
+						displayObject.__cacheBitmapData.__fillRect(displayObject.__cacheBitmapData.rect, fillColor, true);
 					}
 					else
+					#end
 					{
-						displayObject.__cacheBitmapData.__fillRect(displayObject.__cacheBitmapData.rect, bitmapColor, allowFramebuffer);
-					}
+						if (displayObject.__cacheBitmapData == null
+							|| bitmapWidth > displayObject.__cacheBitmapData.width
+							|| bitmapHeight > displayObject.__cacheBitmapData.height)
+						{
+							displayObject.__cacheBitmapData = new BitmapData(bitmapWidth, bitmapHeight, true, fillColor);
 
-					if (needsFill)
-					{
-						rect.setTo(0, 0, filterWidth, filterHeight);
-						displayObject.__cacheBitmapData.__fillRect(rect, fillColor, allowFramebuffer);
+							if (displayObject.__cacheBitmap == null) displayObject.__cacheBitmap = new Bitmap();
+							displayObject.__cacheBitmap.__bitmapData = displayObject.__cacheBitmapData;
+							displayObject.__cacheBitmapRenderer = null;
+						}
+						else
+						{
+							rect.setTo(0, 0, filterWidth, filterHeight);
+							displayObject.__cacheBitmapData.__fillRect(rect, fillColor, allowFramebuffer);
+						}
+
+						if (renderer.__type == OPENGL
+							&& displayObject.__cacheBitmapData.__texture != null
+							&& __hasMaskedDescendant(displayObject)
+							&& __isOnMouseOverPath(displayObject))
+						{
+							displayObject.__cacheBitmapData.__texture.dispose();
+							displayObject.__cacheBitmapData.__texture = null;
+						}
 					}
 				}
 				else
 				{
 					ColorTransform.__pool.release(colorTransform);
+					if (updateTransform || needRender)
+					{
+						Rectangle.__pool.release(rect);
+					}
 
 					displayObject.__cacheBitmap = null;
 					displayObject.__cacheBitmapData = null;
@@ -456,11 +517,24 @@ class DisplayObjectRenderer extends EventDispatcher
 			}
 			else
 			{
-				// Should we retain these longer?
+				var currentCacheBitmapData = displayObject.__cacheBitmap.bitmapData;
 
-				displayObject.__cacheBitmapData = displayObject.__cacheBitmap.bitmapData;
-				displayObject.__cacheBitmapData2 = null;
-				displayObject.__cacheBitmapData3 = null;
+				if (currentCacheBitmapData == displayObject.__cacheBitmapData2)
+				{
+					var previousMainBitmapData = displayObject.__cacheBitmapData;
+					displayObject.__cacheBitmapData = currentCacheBitmapData;
+					displayObject.__cacheBitmapData2 = previousMainBitmapData;
+				}
+				else if (currentCacheBitmapData == displayObject.__cacheBitmapData3)
+				{
+					var previousMainBitmapData = displayObject.__cacheBitmapData;
+					displayObject.__cacheBitmapData = currentCacheBitmapData;
+					displayObject.__cacheBitmapData3 = previousMainBitmapData;
+				}
+				else
+				{
+					displayObject.__cacheBitmapData = currentCacheBitmapData;
+				}
 			}
 
 			if (updateTransform || needRender)
@@ -493,14 +567,17 @@ class DisplayObjectRenderer extends EventDispatcher
 			displayObject.__cacheBitmap.__worldShader = displayObject.__worldShader;
 			// displayObject.__cacheBitmap.__scrollRect = displayObject.__scrollRect;
 			// displayObject.__cacheBitmap.filters = displayObject.filters;
-			displayObject.__cacheBitmap.mask = displayObject.__mask;
+
+			// the cache bitmap should not take ownership of the mask, so take
+			// advantage of the fact that clipping layers can be shared
+			displayObject.__cacheBitmap.clippingLayer = displayObject.__mask;
 
 			if (needRender)
 			{
 				#if lime
 				if (displayObject.__cacheBitmapRenderer == null || renderType != displayObject.__cacheBitmapRenderer.__type)
 				{
-					if (renderType == OPENGL)
+					if (allowFramebuffer)
 					{
 						displayObject.__cacheBitmapRenderer = new OpenGLRenderer(cast(renderer, OpenGLRenderer).__context3D, displayObject.__cacheBitmapData);
 					}
@@ -594,24 +671,19 @@ class DisplayObjectRenderer extends EventDispatcher
 						}
 
 						var bitmap = displayObject.__cacheBitmapData;
-						var bitmap2 = null;
-						var bitmap3 = null;
+						var bitmap2:BitmapData = null;
+						var bitmap3:BitmapData = null;
 
 						// if (needSecondBitmapData) {
-						if (displayObject.__cacheBitmapData2 == null
-							|| bitmapWidth > displayObject.__cacheBitmapData2.width
-							|| bitmapHeight > displayObject.__cacheBitmapData2.height)
+						if (displayObject.__cacheBitmapData2 == null)
 						{
-							displayObject.__cacheBitmapData2 = new BitmapData(bitmapWidth, bitmapHeight, true, 0);
+							displayObject.__cacheBitmapData2 = BitmapData.fromContext(context, bitmapWidth, bitmapHeight);
 						}
-						else
+						else if (bitmapWidth != displayObject.__cacheBitmapData2.width || bitmapHeight != displayObject.__cacheBitmapData2.height)
 						{
-							displayObject.__cacheBitmapData2.fillRect(displayObject.__cacheBitmapData2.rect, 0);
-							if (displayObject.__cacheBitmapData2.image != null)
-							{
-								displayObject.__cacheBitmapData2.__textureVersion = displayObject.__cacheBitmapData2.image.version + 1;
-							}
+							displayObject.__cacheBitmapData2.resize(bitmapWidth, bitmapHeight);
 						}
+						displayObject.__cacheBitmapData2.__fillRect(displayObject.__cacheBitmapData2.rect, 0, true);
 						displayObject.__cacheBitmapData2.__setUVRect(context, 0, 0, filterWidth, filterHeight);
 						bitmap2 = displayObject.__cacheBitmapData2;
 						// } else {
@@ -620,20 +692,15 @@ class DisplayObjectRenderer extends EventDispatcher
 
 						if (needCopyOfOriginal)
 						{
-							if (displayObject.__cacheBitmapData3 == null
-								|| bitmapWidth > displayObject.__cacheBitmapData3.width
-								|| bitmapHeight > displayObject.__cacheBitmapData3.height)
+							if (displayObject.__cacheBitmapData3 == null)
 							{
-								displayObject.__cacheBitmapData3 = new BitmapData(bitmapWidth, bitmapHeight, true, 0);
+								displayObject.__cacheBitmapData3 = BitmapData.fromContext(context, bitmapWidth, bitmapHeight);
 							}
-							else
+							else if (bitmapWidth != displayObject.__cacheBitmapData3.width || bitmapHeight != displayObject.__cacheBitmapData3.height)
 							{
-								displayObject.__cacheBitmapData3.fillRect(displayObject.__cacheBitmapData3.rect, 0);
-								if (displayObject.__cacheBitmapData3.image != null)
-								{
-									displayObject.__cacheBitmapData3.__textureVersion = displayObject.__cacheBitmapData3.image.version + 1;
-								}
+								displayObject.__cacheBitmapData3.resize(bitmapWidth, bitmapHeight);
 							}
+							displayObject.__cacheBitmapData3.__fillRect(displayObject.__cacheBitmapData3.rect, 0, true);
 							displayObject.__cacheBitmapData3.__setUVRect(context, 0, 0, filterWidth, filterHeight);
 							bitmap3 = displayObject.__cacheBitmapData3;
 						}
@@ -646,7 +713,8 @@ class DisplayObjectRenderer extends EventDispatcher
 						// var sourceRect = bitmap.rect;
 						// if (__tempPoint == null) __tempPoint = new Point ();
 						// var destPoint = __tempPoint;
-						var shader, cacheBitmap;
+						var shader:Shader;
+						var cacheBitmap:BitmapData;
 
 						for (filter in displayObject.__filters)
 						{
@@ -671,7 +739,14 @@ class DisplayObjectRenderer extends EventDispatcher
 							filter.__renderDirty = false;
 						}
 
-						displayObject.__cacheBitmap.__bitmapData = bitmap;
+						if (displayObject.__cacheBitmapData != bitmap)
+						{
+							cacheBitmap = displayObject.__cacheBitmapData;
+							displayObject.__cacheBitmapData = bitmap;
+							displayObject.__cacheBitmapData2 = cacheBitmap;
+						}
+
+						displayObject.__cacheBitmap.__bitmapData = displayObject.__cacheBitmapData;
 					}
 
 					parentRenderer.__blendMode = NORMAL;
@@ -721,8 +796,8 @@ class DisplayObjectRenderer extends EventDispatcher
 						}
 
 						var bitmap = displayObject.__cacheBitmapData;
-						var bitmap2 = null;
-						var bitmap3 = null;
+						var bitmap2:BitmapData = null;
+						var bitmap3:BitmapData = null;
 
 						if (needSecondBitmapData)
 						{
@@ -762,7 +837,8 @@ class DisplayObjectRenderer extends EventDispatcher
 
 						if (displayObject.__tempPoint == null) displayObject.__tempPoint = new Point();
 						var destPoint = displayObject.__tempPoint;
-						var cacheBitmap, lastBitmap;
+						var cacheBitmap:BitmapData;
+						var lastBitmap:BitmapData;
 
 						for (filter in displayObject.__filters)
 						{
@@ -858,7 +934,58 @@ class DisplayObjectRenderer extends EventDispatcher
 		return false;
 		#end
 	}
+
+	@:noCompletion private inline function __affineChanged(a:Matrix, b:Matrix, eps = 1e-4):Bool
+	{
+		return (Math.abs(a.a - b.a) > eps) || (Math.abs(a.b - b.b) > eps) || (Math.abs(a.c - b.c) > eps) || (Math.abs(a.d - b.d) > eps);
+	}
+
+	@:noCompletion private static function __hasMaskedDescendant(displayObject:DisplayObject):Bool
+	{
+		if (displayObject == null) return false;
+		if (displayObject.__mask != null || displayObject.__isMask) return true;
+
+		var children = displayObject.__children;
+		if (children == null) return false;
+
+		for (child in children)
+		{
+			if (child != null && __hasMaskedDescendant(child))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	@:noCompletion private static function __isOnMouseOverPath(displayObject:DisplayObject):Bool
+	{
+		if (displayObject == null || displayObject.stage == null || displayObject.stage.__mouseOverTarget == null)
+		{
+			return false;
+		}
+
+		var hovered:DisplayObject = cast displayObject.stage.__mouseOverTarget;
+		while (hovered != null)
+		{
+			var current = displayObject;
+			while (current != null)
+			{
+				if (current == hovered)
+				{
+					return true;
+				}
+
+				current = current.__renderParent != null ? current.__renderParent : current.parent;
+			}
+
+			hovered = hovered.parent;
+		}
+
+		return false;
+	}
+
+	@:noCompletion private inline function __isShaderFilter(f:Dynamic):Bool
+		return Std.isOfType(f, ShaderFilter);
 }
-#else
-typedef DisplayObjectRenderer = Dynamic;
-#end
