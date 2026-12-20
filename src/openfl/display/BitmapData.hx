@@ -3558,7 +3558,10 @@ class BitmapData implements IBitmapDrawable
 		#if lime
 
 		#if (cpp && lime_cffi && !macro && sys)
-		if (hardware && Lib.current.stage != null && Lib.current.stage.context3D != null)
+		// GL calls are only valid on the thread that owns the render context.
+		// Asset preloading may run on worker threads, where uploading would
+		// fail and leave a broken (black) texture behind.
+		if (hardware && Lib.current.stage != null && Lib.current.stage.context3D != null && lime.system.System.isMainThread())
 		{
 			if (lime._internal.backend.native.NativeCFFI.lime_image_load_bytes(bytes, __imageAssetCache.buffer) != null)
 			{
@@ -3600,7 +3603,10 @@ class BitmapData implements IBitmapDrawable
 		#if lime
 
 		#if (cpp && lime_cffi && !macro && sys)
-		if (hardware && Lib.current.stage != null && Lib.current.stage.context3D != null)
+		// GL calls are only valid on the thread that owns the render context.
+		// Asset preloading may run on worker threads, where uploading would
+		// fail and leave a broken (black) texture behind.
+		if (hardware && Lib.current.stage != null && Lib.current.stage.context3D != null && lime.system.System.isMainThread())
 		{
 			if (lime._internal.backend.native.NativeCFFI.lime_image_load_file(path, __imageAssetCache.buffer) != null)
 			{
@@ -3644,7 +3650,23 @@ class BitmapData implements IBitmapDrawable
 		__texture = context.createRectangleTexture(width, height, BGRA, false);
 		__textureContext = context.__context;
 		__textureVersion = 0;
+
+		// Clear any pending GL error so the value below belongs to the upload.
+		context.gl.getError();
 		__texture.__uploadFromImage(__imageAssetCache);
+		var uploadError = context.gl.getError();
+
+		if (uploadError != 0)
+		{
+			// The GPU texture could not be uploaded (driver limit, out of
+			// memory, ...). Keep a readable software copy so it still renders.
+			__texture.dispose();
+			__texture = null;
+			__textureContext = null;
+
+			__fromImage(__imageAssetCache.clone());
+			return;
+		}
 
 		cpp.NativeArray.setSize(__imageAssetCache.buffer.data.buffer.b, 0);
 		image = null;

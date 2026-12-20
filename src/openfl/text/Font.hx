@@ -1,6 +1,5 @@
 package openfl.text;
 
-#if !flash
 import openfl.utils.Assets;
 import openfl.utils.ByteArray;
 import openfl.utils.Future;
@@ -16,10 +15,6 @@ import lime.text.Font as LimeFont;
 	load external fonts, or to create an instance of a Font object by itself.
 	Use the Font class as an abstract base class.
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 class Font #if lime extends LimeFont #end
 {
 	/**
@@ -43,16 +38,6 @@ class Font #if lime extends LimeFont #end
 	@:noCompletion private static var __registeredFonts:Array<Font> = new Array();
 
 	@:noCompletion private var __initialized:Bool;
-
-	#if openfljs
-	@:noCompletion private static function __init__()
-	{
-		untyped Object.defineProperty(Font.prototype, "fontName", {
-			get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_fontName (); }"),
-			set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_fontName (v); }")
-		});
-	}
-	#end
 
 	public function new(name:String = null)
 	{
@@ -316,6 +301,3 @@ class Font #if lime extends LimeFont #end
 		#end
 	}
 }
-#else
-typedef Font = flash.text.Font;
-#end

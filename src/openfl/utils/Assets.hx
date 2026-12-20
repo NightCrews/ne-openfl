@@ -211,7 +211,7 @@ class Assets
 		if (image != null)
 		{
 			var bitmapData = BitmapData.fromImage(image);
-			if (allowHardwareTextures) bitmapData.toHardware();
+			if (allowHardwareTextures && lime.system.System.isMainThread()) bitmapData.toHardware();
 
 			bitmapData.__asset = true;
 

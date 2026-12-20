@@ -1,6 +1,5 @@
 package openfl.media;
 
-#if !flash
 /**
 	The SoundMixer class contains static properties and methods for global
 	sound control in the application. The SoundMixer class controls embedded
@@ -8,10 +7,6 @@ package openfl.media;
 	created sounds (that is, sounds generated in response to a Sound object
 	dispatching a `sampleData` event).
 **/
-#if !openfl_debug
-@:fileXml('tags="haxe,release"')
-@:noDebug
-#end
 @:access(openfl.media.SoundChannel)
 @:final class SoundMixer
 {
@@ -50,22 +45,6 @@ package openfl.media;
 
 	@:noCompletion private static var __soundChannels:Array<SoundChannel> = new Array();
 	@:noCompletion private static var __soundTransform:SoundTransform = #if (mute || mute_sound) new SoundTransform(0) #else new SoundTransform() #end;
-
-	#if openfljs
-	@:noCompletion private static function __init__()
-	{
-		untyped Object.defineProperty(SoundMixer, "soundTransform", {
-			get: function()
-			{
-				return SoundMixer.get_soundTransform();
-			},
-			set: function(value)
-			{
-				return SoundMixer.set_soundTransform(value);
-			}
-		});
-	}
-	#end
 
 	/**
 		Determines whether any sounds are not accessible due to security
@@ -220,6 +199,3 @@ package openfl.media;
 		return value;
 	}
 }
-#else
-typedef SoundMixer = flash.media.SoundMixer;
-#end
